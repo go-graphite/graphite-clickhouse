@@ -57,6 +57,8 @@ func NewExternalData(tables ...ExternalTable) *ExternalData {
 func (e *ExternalData) SetDebug(debugDir string, perm os.FileMode) {
 	if debugDir == "" || perm == 0 {
 		e.debug = nil
+
+		return
 	}
 
 	e.debug = &extDataDebug{debugDir, perm}

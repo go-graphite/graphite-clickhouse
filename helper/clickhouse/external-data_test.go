@@ -99,6 +99,67 @@ func TestBuildBody(t *testing.T) {
 	}
 }
 
+func TestSetDebugDisabled(t *testing.T) {
+	extData := NewExternalData(getTestCases()...)
+
+	for _, c := range []struct {
+		dir  string
+		perm os.FileMode
+	}{
+		{"", 0},
+		{"", 0640},
+		{t.TempDir(), 0},
+	} {
+		extData.SetDebug(c.dir, c.perm)
+		assert.Nil(t, extData.debug, "dump state must stay disabled for %q/%v", c.dir, c.perm)
+	}
+}
+
+func TestDebugDumpWritesNothingWhenDisabled(t *testing.T) {
+	// The dump is normally started as a fire-and-forget goroutine by buildBody.
+	// debugDump is called directly instead: it returns only after every
+	// WriteFile has completed, so the directory listing below is deterministic
+	// and no synchronization on the goroutine is needed.
+	wd, err := os.Getwd()
+	assert.NoError(t, err)
+	assert.NoError(t, os.Chdir(t.TempDir()))
+	t.Cleanup(func() {
+		assert.NoError(t, os.Chdir(wd))
+	})
+
+	for _, c := range []struct {
+		name  string
+		reqID string
+		dir   string
+		perm  os.FileMode
+	}{
+		{"empty-dir", "req-empty", "", 0},
+		{"empty-dir-perm", "req-perm", "", 0640},
+		{"zero-perm", "req-zero", t.TempDir(), 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			extData := NewExternalData(getTestCases()...)
+			extData.SetDebug(c.dir, c.perm)
+
+			// Request-side trigger: the X-Gch-Debug-External-Data header ends up
+			// as WithDebug(ctx, "External-Data") in the request context.
+			ctx := scope.WithRequestID(context.Background(), c.reqID)
+			ctx = scope.WithDebug(ctx, "External-Data")
+
+			extData.debugDump(ctx, url.URL{})
+
+			entries, err := os.ReadDir(".")
+			assert.NoError(t, err)
+			assert.Empty(t, entries, "no files in the working directory")
+			if c.dir != "" {
+				entries, err := os.ReadDir(c.dir)
+				assert.NoError(t, err)
+				assert.Empty(t, entries, "no files in the debug directory")
+			}
+		})
+	}
+}
+
 func TestDebugDump(t *testing.T) {
 	extData := NewExternalData(getTestCases()...)
 
