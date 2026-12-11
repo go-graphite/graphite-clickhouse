@@ -50,6 +50,70 @@ func testResponce(t *testing.T, step int, h *Handler, tt *testStruct, wantCached
 	}
 }
 
+func TestTaggedKeyInjective(t *testing.T) {
+	timeNow = func() time.Time {
+		return time.Unix(1669714247, 0)
+	}
+	defer func() { timeNow = time.Now }()
+
+	const (
+		truncateSec = int32(300)
+		fromDate    = "2024-05-01"
+		untilDate   = "2024-05-08"
+	)
+
+	// A request asking for tagPrefix "ho" filtered by expr may share the
+	// serialized bytes of a request whose tagPrefix embeds that same
+	// serialization. Distinct requests must never collide on one key.
+	k1, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "", []string{"name=~foo.*"}, "ho", 10000)
+	k2, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "", nil, "ho;expr='name=~foo.*'", 10000)
+	assert.NotEqual(t, k1, k2)
+
+	// The same trick against valuePrefix. The tag field must stay empty so
+	// that, under the old unescaped concatenation, nothing sits between the
+	// valuePrefix and expr fields.
+	v1, _ := taggedValuesKey("values;", truncateSec, fromDate, untilDate, "", []string{"name=~foo.*"}, "ho", 10000)
+	v2, _ := taggedValuesKey("values;", truncateSec, fromDate, untilDate, "", nil, "ho;expr='name=~foo.*'", 10000)
+	assert.NotEqual(t, v1, v2)
+
+	// The same trick against the tag itself
+	k3, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "dc=a", []string{"host=b"}, "", 100)
+	k4, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "dc=a;expr='host=b'", nil, "", 100)
+	assert.NotEqual(t, k3, k4)
+
+	v3, _ := taggedValuesKey("values;", truncateSec, fromDate, untilDate, "dc=a", []string{"host=b"}, "", 100)
+	v4, _ := taggedValuesKey("values;", truncateSec, fromDate, untilDate, "dc=a;expr='host=b'", nil, "", 100)
+	assert.NotEqual(t, v3, v4)
+
+	// An expr value may not swallow the tail of the key
+	e1, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "", []string{"a=b';ts=0;"}, "", 100)
+	e2, _ := taggedKey("tags;", truncateSec, fromDate, untilDate, "", nil, "", 100)
+	assert.NotEqual(t, e1, e2)
+}
+
+func TestTaggedKeyStable(t *testing.T) {
+	timeNow = func() time.Time {
+		return time.Unix(1669714247, 0)
+	}
+	defer func() { timeNow = time.Now }()
+
+	const truncateSec = int32(300)
+
+	k1, t1 := taggedKey("tags;", truncateSec, "2024-05-01", "2024-05-08", "dc", []string{"a=b", "c=d"}, "ho", 10000)
+	k2, t2 := taggedKey("tags;", truncateSec, "2024-05-01", "2024-05-08", "dc", []string{"a=b", "c=d"}, "ho", 10000)
+
+	assert.Equal(t, k1, k2)
+	assert.Equal(t, t1, t2)
+	assert.NotEmpty(t, k1)
+
+	v1, vt1 := taggedValuesKey("values;", truncateSec, "2024-05-01", "2024-05-08", "dc", []string{"a=b", "c=d"}, "ho", 10000)
+	v2, vt2 := taggedValuesKey("values;", truncateSec, "2024-05-01", "2024-05-08", "dc", []string{"a=b", "c=d"}, "ho", 10000)
+
+	assert.Equal(t, v1, v2)
+	assert.Equal(t, vt1, vt2)
+	assert.NotEmpty(t, v1)
+}
+
 func TestHandler_ServeTags(t *testing.T) {
 	timeNow = func() time.Time {
 		return time.Unix(1669714247, 0)

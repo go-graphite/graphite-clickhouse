@@ -139,6 +139,19 @@ func (h *Handler) requestExpr(r *http.Request, tcq *finder.TagCountQuerier, from
 	return wr, pw, usedTags, nil
 }
 
+// keyField writes one request field into the cache key in an unambiguous,
+// length-prefixed form: ";name=<len>:<value>". The explicit length makes the
+// encoding injective: no value, whatever it contains, can imitate the
+// boundary of another field, so distinct requests never share a key.
+func keyField(sb *stringutils.Builder, name, value string) {
+	sb.WriteByte(';')
+	sb.WriteString(name)
+	sb.WriteByte('=')
+	sb.WriteInt(int64(len(value)), 10)
+	sb.WriteByte(':')
+	sb.WriteString(value)
+}
+
 func taggedKey(typ string, truncateSec int32, fromDate, untilDate string, tag string, exprs []string, tagPrefix string, limit int) (string, string) {
 	ts := utils.TimestampTruncate(timeNow().Unix(), time.Duration(truncateSec)*time.Second)
 
@@ -154,19 +167,15 @@ func taggedKey(typ string, truncateSec int32, fromDate, untilDate string, tag st
 	tagStart := sb.Len()
 
 	if tagPrefix != "" {
-		sb.WriteString(";tagPrefix=")
-		sb.WriteString(tagPrefix)
+		keyField(&sb, "tagPrefix", tagPrefix)
 	}
 
 	if tag != "" {
-		sb.WriteString(";tag=")
-		sb.WriteString(tag)
+		keyField(&sb, "tag", tag)
 	}
 
 	for _, expr := range exprs {
-		sb.WriteString(";expr='")
-		sb.WriteString(strings.Replace(expr, " = ", "=", 1))
-		sb.WriteByte('\'')
+		keyField(&sb, "expr", expr)
 	}
 
 	exprEnd := sb.Len()
@@ -193,19 +202,15 @@ func taggedValuesKey(typ string, truncateSec int32, fromDate, untilDate string, 
 	tagStart := sb.Len()
 
 	if valuePrefix != "" {
-		sb.WriteString(";valuePrefix=")
-		sb.WriteString(valuePrefix)
+		keyField(&sb, "valuePrefix", valuePrefix)
 	}
 
 	if tag != "" {
-		sb.WriteString(";tag=")
-		sb.WriteString(tag)
+		keyField(&sb, "tag", tag)
 	}
 
 	for _, expr := range exprs {
-		sb.WriteString(";expr='")
-		sb.WriteString(strings.Replace(expr, " = ", "=", 1))
-		sb.WriteByte('\'')
+		keyField(&sb, "expr", expr)
 	}
 
 	exprEnd := sb.Len()
