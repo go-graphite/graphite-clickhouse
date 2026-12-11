@@ -64,6 +64,16 @@ func queryCarbonlink(parentCtx context.Context, carbonlink *carbonlinkClient, me
 	}
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Error("carbonlink panic", zap.Any("panic", r))
+				select {
+				case carbonlinkResponseChan <- point.NewPoints():
+				default:
+				}
+			}
+		}()
+
 		ctx, cancel := context.WithTimeout(parentCtx, carbonlink.totalTimeout)
 		defer cancel()
 
