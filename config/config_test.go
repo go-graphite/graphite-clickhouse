@@ -1294,6 +1294,54 @@ func TestGetQueryParam(t *testing.T) {
 	}
 }
 
+// TestRequestTimeoutCoversQueryParams checks that the request timeout covers
+// the index timeout plus the largest data timeout that can apply to a request
+// (the default or any query-params override), plus a 30s margin.
+func TestRequestTimeoutCoversQueryParams(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  Config
+		want time.Duration
+	}{
+		{
+			name: "query param with a longer data timeout wins",
+			cfg: Config{ClickHouse: ClickHouse{
+				IndexTimeout: time.Minute,
+				DataTimeout:  time.Minute,
+				QueryParams: []QueryParam{
+					{DataTimeout: time.Minute},
+					{DataTimeout: 5 * time.Minute},
+					{DataTimeout: 0}, // defaulted during unmarshal; the method must not rely on that
+				},
+			}},
+			want: 6*time.Minute + 30*time.Second,
+		},
+		{
+			name: "query params shorter than the default do not shrink the timeout",
+			cfg: Config{ClickHouse: ClickHouse{
+				IndexTimeout: time.Minute,
+				DataTimeout:  time.Minute,
+				QueryParams:  []QueryParam{{DataTimeout: 30 * time.Second}},
+			}},
+			want: 2*time.Minute + 30*time.Second,
+		},
+		{
+			name: "no query params",
+			cfg: Config{ClickHouse: ClickHouse{
+				IndexTimeout: 4 * time.Second,
+				DataTimeout:  64 * time.Second,
+			}},
+			want: 4*time.Second + 64*time.Second + 30*time.Second,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.cfg.RequestTimeout())
+		})
+	}
+}
+
 func TestClickHouse_Validate(t *testing.T) {
 	tests := []struct {
 		name    string

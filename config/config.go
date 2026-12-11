@@ -774,6 +774,22 @@ func Unmarshal(body []byte, exactConfig bool) (cfg *Config, warns []zap.Field, e
 	return cfg, warns, nil
 }
 
+// RequestTimeout returns the time a full request/response cycle may take:
+// the index timeout plus the largest data timeout that can apply to it (the
+// default or any query-params override), plus a 30-second margin for the work
+// around the queries (queueing, marshalling, writing the reply). HTTP servers
+// use it as their write timeout.
+func (c *Config) RequestTimeout() time.Duration {
+	dataTimeout := c.ClickHouse.DataTimeout
+	for _, qp := range c.ClickHouse.QueryParams {
+		if qp.DataTimeout > dataTimeout {
+			dataTimeout = qp.DataTimeout
+		}
+	}
+
+	return c.ClickHouse.IndexTimeout + dataTimeout + 30*time.Second
+}
+
 // NeedLoadAvgColect check if load avg collect is neeeded
 func (c *Config) NeedLoadAvgColect() bool {
 	if c.Common.SD != "" {
