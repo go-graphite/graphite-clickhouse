@@ -2,6 +2,7 @@ package where
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,4 +94,26 @@ func TestMaxWildcardDistance(t *testing.T) {
 		dist := MaxWildcardDistance(test.glob)
 		assert.Equal(t, test.dist, dist, testName)
 	}
+}
+
+func TestQuoteRegexEscapesKey(t *testing.T) {
+	out := quoteRegex("k'||1=1--", "a")
+
+	// the key is rendered as escape(regexp.QuoteMeta(key)): QuoteMeta turns
+	// each '|' into '\|', escape then doubles every backslash and escapes
+	// the SQL quote
+	assert.Equal(t, `'^k\'\\|\\|1=1--=.*a'`, out)
+
+	// exactly the two wrapping quotes are unescaped; the quote coming from
+	// the key is escaped and therefore inert
+	assert.Equal(t, 2, strings.Count(out, "'")-strings.Count(out, `\'`))
+}
+
+func TestMatchEmptyValueEscapesKey(t *testing.T) {
+	out := Match("Tag1", "k'x", "")
+
+	assert.Contains(t, out, `LIKE 'k\'x=%'`)
+
+	// only the two wrapping quotes are unescaped
+	assert.Equal(t, 2, strings.Count(out, "'")-strings.Count(out, `\'`))
 }

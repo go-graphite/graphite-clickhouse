@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,10 +42,10 @@ func TestTaggedWhere(t *testing.T) {
 		{"seriesByTag('key=value')", 1, "Tag1='key=value'", "", false},
 		{"seriesByTag('key=value')", 2, "", "", true},
 		// test case for wildcarded name, must be not first check
-		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
-		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
 		{"seriesByTag('name=*', 'key=value')", 2, "", "", true},
-		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '__name__=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
 		{"seriesByTag('name=rps')", 0, "Tag1='__name__=rps'", "", false},
 		{"seriesByTag('name=~cpu.usage')", 0, "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", false},
 		{"seriesByTag('name=~cpu.usage')", 1, "", "", true},
@@ -142,10 +143,10 @@ func TestTaggedWhere_UseCarbonBehaviourFlag(t *testing.T) {
 		{"seriesByTag('key=value')", 1, "Tag1='key=value'", "", false},
 		{"seriesByTag('key=value')", 2, "", "", true},
 		// test case for wildcarded name, must be not first check
-		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
-		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
 		{"seriesByTag('name=*', 'key=value')", 2, "", "", true},
-		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '__name__=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
 		{"seriesByTag('name=rps')", 0, "Tag1='__name__=rps'", "", false},
 		{"seriesByTag('name=~cpu.usage')", 0, "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", false},
 		{"seriesByTag('name=~cpu.usage')", 1, "", "", true},
@@ -243,10 +244,10 @@ func TestTaggedWhere_DontMatchMissingTagsFlag(t *testing.T) {
 		{"seriesByTag('key=value')", 1, "Tag1='key=value'", "", false},
 		{"seriesByTag('key=value')", 2, "", "", true},
 		// test case for wildcarded name, must be not first check
-		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
-		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
 		{"seriesByTag('name=*', 'key=value')", 2, "", "", true},
-		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '__name__=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
 		{"seriesByTag('name=rps')", 0, "Tag1='__name__=rps'", "", false},
 		{"seriesByTag('name=~cpu.usage')", 0, "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", false},
 		{"seriesByTag('name=~cpu.usage')", 1, "", "", true},
@@ -346,10 +347,10 @@ func TestTaggedWhere_BothFeatureFlags(t *testing.T) {
 		{"seriesByTag('key=value')", 1, "Tag1='key=value'", "", false},
 		{"seriesByTag('key=value')", 2, "", "", true},
 		// test case for wildcarded name, must be not first check
-		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
-		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '__name__=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 0, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value')", 1, "(Tag1='key=value') AND (arrayExists((x) -> x LIKE '\\\\_\\\\_name\\\\_\\\\_=%', Tags))", "", false},
 		{"seriesByTag('name=*', 'key=value')", 2, "", "", true},
-		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '__name__=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
+		{"seriesByTag('name=*', 'key=value*')", 0, "(Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%') AND (arrayExists((x) -> x LIKE 'key=value%', Tags))", "", false},
 		{"seriesByTag('name=rps')", 0, "Tag1='__name__=rps'", "", false},
 		{"seriesByTag('name=~cpu.usage')", 0, "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", "Tag1 LIKE '\\\\_\\\\_name\\\\_\\\\_=%' AND match(Tag1, '^__name__=.*cpu.usage')", false},
 		{"seriesByTag('name=~cpu.usage')", 1, "", "", true},
@@ -424,6 +425,75 @@ func TestTaggedWhere_BothFeatureFlags(t *testing.T) {
 			assert.Equal(test.prewhere, pw.String(), testName+", prewhere")
 		})
 	}
+}
+
+// countUnescapedQuotes counts single quotes in s that are not escaped by a
+// backslash: a quote preceded by an odd number of backslashes is escaped.
+func countUnescapedQuotes(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\'' {
+			continue
+		}
+
+		backslashes := 0
+		for j := i - 1; j >= 0 && s[j] == '\\'; j-- {
+			backslashes++
+		}
+
+		if backslashes%2 == 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func TestTaggedWhereLiteralSpecialChars(t *testing.T) {
+	assert := assert.New(t)
+	require := require.New(t)
+
+	// the term value with a quote is passed in a double-quoted argument:
+	// the seriesByTag parser does not understand backslash escapes inside
+	// single-quoted arguments
+	terms, err := ParseSeriesByTag(`seriesByTag('a=b%c_d*', "k=v'w*")`, config.New())
+	require.NoError(err)
+
+	w, _, err := TaggedWhere(terms, false, false)
+	require.NoError(err)
+
+	sql := w.String()
+
+	// LIKE metacharacters and quotes in keys and values are escaped, only
+	// the requested '*' stays a wildcard
+	assert.Contains(sql, `Tag1 LIKE 'a=b\\%c\\_d%'`)
+	assert.Contains(sql, `x LIKE 'k=v\'w%'`)
+
+	// every SQL string literal is closed by exactly one unescaped quote:
+	// the total count of unescaped quotes is even
+	assert.Equal(0, countUnescapedQuotes(sql)%2, sql)
+}
+
+func TestTaggedWhereKeyQuoteIsInert(t *testing.T) {
+	assert := assert.New(t)
+	require := require.New(t)
+
+	terms, err := ParseSeriesByTag(`seriesByTag("k'x=~abc")`, config.New())
+	require.NoError(err)
+
+	w, _, err := TaggedWhere(terms, false, false)
+	require.NoError(err)
+
+	sql := w.String()
+
+	i := strings.Index(sql, "match(")
+	require.NotEqual(-1, i, sql)
+	match := sql[i:]
+
+	// the quote in the key cannot terminate the SQL string literal: the
+	// match() call carries exactly one string literal, i.e. two unescaped
+	// quotes, and the key is escaped inside it
+	assert.Equal(2, countUnescapedQuotes(match), sql)
+	assert.Contains(sql, `match(Tag1, '^k\'x=.*abc')`)
 }
 
 func TestParseSeriesByTag(t *testing.T) {
