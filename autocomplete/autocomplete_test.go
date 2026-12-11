@@ -898,3 +898,66 @@ func TestHandler_ServeValuesWithMixedOperators(t *testing.T) {
 	testResponce(t, 0, h, &test, "")
 	assert.Equal(t, uint64(2), srv.Queries()) // Cost query only for equality terms
 }
+
+// TestAutocompleteSanitizesClickHouseErrors proves the tags and values
+// endpoints do not echo the ClickHouse error body when the tags-cost lookup
+// (requestExpr) fails: the answer is the sanitized clickhouse.HandleError one.
+func TestAutocompleteSanitizesClickHouseErrors(t *testing.T) {
+	timeNow = func() time.Time {
+		return time.Unix(1669714247, 0)
+	}
+	t.Cleanup(func() {
+		timeNow = time.Now
+	})
+
+	metrics.DisableMetrics()
+
+	const chBody = "Code: 60. DB::Exception: Table default.graphite_tagged doesn't exist (UNKNOWN_TABLE)"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(chBody))
+	}))
+	defer srv.Close()
+
+	cfg, err := config.DefaultConfig()
+	if err != nil {
+		t.Fatalf("failed to create default config: %v", err)
+	}
+	cfg.ClickHouse.URL = srv.URL
+	cfg.ClickHouse.TaggedTable = "graphite_tagged"
+	// with a tags-cost table, two equality terms make requestExpr query
+	// ClickHouse before the main query, so its error takes the leak path
+	cfg.ClickHouse.TagsCountTable = "tag1_count_per_day"
+
+	tests := []struct {
+		name string
+		h    *Handler
+		url  string
+	}{
+		{
+			name: "tags",
+			h:    NewTags(cfg),
+			url:  "/tags/autoComplete/tags?expr=environment%3Dproduction&expr=project%3Dweb",
+		},
+		{
+			name: "values",
+			h:    NewValues(cfg),
+			url:  "/tags/autoComplete/values?tag=host&expr=environment%3Dproduction&expr=project%3Dweb",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			tt.h.ServeHTTP(w, NewRequest("GET", srv.URL+tt.url, nil))
+
+			body := w.Body.String()
+			assert.NotContains(t, body, "DB::Exception")
+			assert.NotContains(t, body, "doesn't exist")
+			// a missing default table maps to 503 "Storage default tables damaged"
+			assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+			assert.Contains(t, body, "Storage default tables damaged")
+		})
+	}
+}
