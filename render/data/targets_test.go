@@ -6,8 +6,34 @@ import (
 	"time"
 
 	"github.com/lomik/graphite-clickhouse/config"
+	"github.com/lomik/graphite-clickhouse/helper/rollup"
 	"github.com/stretchr/testify/assert"
 )
+
+func TestSelectDataTableNilRulesFallback(t *testing.T) {
+	cfg := config.New()
+	cfg.DataTable = []config.DataTable{
+		{
+			Table: "graphite_data",
+			// an 'auto' rollup whose rules were never loaded yet
+			Rollup:                 &rollup.Rollup{},
+			RollupDefaultPrecision: 60,
+			RollupDefaultFunction:  "avg",
+			ContextMap:             map[string]bool{config.ContextGraphite: true},
+		},
+	}
+
+	tt := NewTargets([]string{"a.b"}, nil)
+	tf := &TimeFrame{ageToTimestamp(3600), ageToTimestamp(1800), 1}
+
+	err := tt.selectDataTable(cfg, tf, config.ContextGraphite)
+	assert.NoError(t, err)
+	assert.NotNil(t, tt.rollupRules)
+
+	precision, ag, _, _ := tt.rollupRules.Lookup("a.b", 0, false)
+	assert.Equal(t, uint32(60), precision)
+	assert.Equal(t, "avg", ag.Name())
+}
 
 func TestSelectDataTableTime(t *testing.T) {
 	cfg := config.New()

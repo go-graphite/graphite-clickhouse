@@ -123,7 +123,21 @@ TableLoop:
 		tt.pointsTable = t.Table
 		tt.isReverse = t.Reverse
 		tt.rollupUseReverted = t.RollupUseReverted
-		tt.rollupRules = t.Rollup.Rules()
+
+		rules := t.Rollup.Rules()
+		if rules == nil {
+			// rules were never loaded (e.g. rollup-conf=auto while ClickHouse is
+			// unavailable); fall back to compiled-in defaults instead of leaving
+			// a nil *rollup.Rules to be dereferenced by render workers
+			def, err := rollup.NewDefault(t.RollupDefaultPrecision, t.RollupDefaultFunction)
+			if err != nil {
+				return err
+			}
+
+			rules = def.Rules()
+		}
+		tt.rollupRules = rules
+
 		tt.queryMetrics = t.QueryMetrics
 		return nil
 	}

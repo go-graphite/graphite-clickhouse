@@ -146,7 +146,10 @@ func (q *query) getDataPoints(ctx context.Context, cond *conditions) error {
 	cond.prepareMetricsLists()
 
 	if len(cond.metricsRequested) == 0 {
-		q.cStep.doneTarget()
+		// cStep is only allocated with clickhouse.internal-aggregation=true
+		if q.cStep != nil {
+			q.cStep.doneTarget()
+		}
 		return nil
 	}
 

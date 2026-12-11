@@ -1,6 +1,7 @@
 package data
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	v3pb "github.com/go-graphite/protocol/carbonapi_v3_pb"
+	"github.com/lomik/graphite-clickhouse/config"
 	"github.com/lomik/graphite-clickhouse/finder"
 	"github.com/lomik/graphite-clickhouse/helper/date"
 	"github.com/lomik/graphite-clickhouse/helper/rollup"
@@ -89,6 +91,25 @@ func extTableString(et map[string]*strings.Builder) map[string]string {
 	}
 
 	return ett
+}
+
+func TestGetDataPointsZeroMetricsNoAggregation(t *testing.T) {
+	cfg := config.New()
+	cfg.ClickHouse.InternalAggregation = false
+
+	q := newQuery(cfg, 1)
+	assert.Nil(t, q.cStep)
+
+	// an alias map without any series resolves to zero metrics
+	cond := &conditions{
+		TimeFrame: &TimeFrame{From: 1000, Until: 2000, MaxDataPoints: 100},
+		Targets:   NewTargets([]string{"a.b"}, alias.New()),
+	}
+
+	assert.NotPanics(t, func() {
+		err := q.getDataPoints(context.Background(), cond)
+		assert.NoError(t, err)
+	})
 }
 
 func TestPrepareMetricsLists(t *testing.T) {
