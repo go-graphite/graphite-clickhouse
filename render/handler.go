@@ -144,23 +144,29 @@ func (h *Handler) finderCached(ts time.Time, fetchRequests data.MultiTarget, log
 // try to fetch finder queries
 func (h *Handler) finder(fetchRequests data.MultiTarget, ctx context.Context, logger *zap.Logger, qlimiter limiter.ServerLimiter, metricsLen *int, queueDuration *time.Duration, useCache bool) (maxDuration int64, err error) {
 	var (
-		wg       sync.WaitGroup
-		lock     sync.RWMutex
-		entered  int
-		limitCtx context.Context
-		cancel   context.CancelFunc
+		wg   sync.WaitGroup
+		lock sync.RWMutex
 	)
 
 	if qlimiter.Enabled() {
-		// no reason wait longer than index-timeout
-		limitCtx, cancel = context.WithTimeout(ctx, h.config.ClickHouse.IndexTimeout)
-		defer func() {
-			for i := 0; i < entered; i++ {
-				qlimiter.Leave(limitCtx, "render")
-			}
+		// one slot for the whole finder phase: accounting is per request,
+		// never per target, so a request with more targets than the pool
+		// capacity can not occupy the whole pool and then wait on itself
+		// for the slots it holds
 
-			defer cancel()
-		}()
+		// no reason wait longer than index-timeout
+		limitCtx, cancel := context.WithTimeout(ctx, h.config.ClickHouse.IndexTimeout)
+		defer cancel()
+
+		start := time.Now()
+		err = qlimiter.Enter(limitCtx, "render")
+		*queueDuration += time.Since(start)
+
+		if err != nil {
+			return 0, err
+		}
+
+		defer qlimiter.Leave(limitCtx, "render")
 	}
 
 	errors := make([]error, 0, len(fetchRequests))
@@ -174,22 +180,6 @@ func (h *Handler) finder(fetchRequests data.MultiTarget, ctx context.Context, lo
 
 			if targets.Cache[i].Cached {
 				continue
-			}
-
-			if qlimiter.Enabled() {
-				start := time.Now()
-				err = qlimiter.Enter(limitCtx, "render")
-				*queueDuration += time.Since(start)
-
-				if err != nil {
-					lock.Lock()
-					errors = append(errors, err)
-					lock.Unlock()
-
-					break
-				}
-
-				entered++
 			}
 
 			wg.Add(1)
@@ -231,9 +221,9 @@ func (h *Handler) finder(fetchRequests data.MultiTarget, ctx context.Context, lo
 
 				lock.Lock()
 				rows := targets.AM.Len()
+				*metricsLen += rows
 				lock.Unlock()
 
-				*metricsLen += rows
 				metrics.SendQueryReadByTable(tf.From, tf.Until, d, int64(rows), fndResult.Stats(), false)
 			}(tf, expr, targets, i)
 		}
