@@ -6,6 +6,7 @@ After=network.target
 [Service]
 Type=simple
 PermissionsStartOnly=true
+LogsDirectory=graphite-clickhouse
 ExecStart=/usr/bin/graphite-clickhouse -config /etc/graphite-clickhouse/graphite-clickhouse.conf
 Restart=on-failure
 KillMode=control-group

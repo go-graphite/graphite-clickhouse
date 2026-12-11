@@ -12,6 +12,8 @@ jobs:
     env:
       BINARY: ${{ github.event.repository.name }}
       CGO_ENABLED: 0
+      # non-secret gate: the token value itself is exposed to the push step only
+      PACKAGECLOUD_TOKEN_SET: ${{ secrets.PACKAGECLOUD_TOKEN != '' }}
 
     outputs:
       matrix: ${{ steps.build.outputs.matrix }}
@@ -59,6 +61,7 @@ jobs:
           md5sum
 
     - name: Push packages to the stable repo
+      if: env.PACKAGECLOUD_TOKEN_SET == 'true'
       run: make packagecloud-stable
       env:
         PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
