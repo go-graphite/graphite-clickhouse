@@ -60,8 +60,12 @@ func (m *MultiTarget) checkMetricsLimitExceeded(num int) error {
 	}
 
 	for _, t := range *m {
-		if num < t.AM.Len() {
-			return errs.NewErrorWithCode(fmt.Sprintf("metrics limit exceeded: %d < %d", num, t.AM.Len()), http.StatusForbidden)
+		if num < len(t.List) {
+			return errs.NewErrorWithCode(fmt.Sprintf("targets limit exceeded: %d < %d", num, len(t.List)), http.StatusForbidden)
+		}
+
+		if n := t.AM.Size(); num < n {
+			return errs.NewErrorWithCode(fmt.Sprintf("metrics limit exceeded: %d < %d", num, n), http.StatusForbidden)
 		}
 	}
 
