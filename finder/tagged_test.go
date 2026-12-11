@@ -3,15 +3,18 @@ package finder
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/lomik/graphite-clickhouse/config"
 	"github.com/lomik/graphite-clickhouse/helper/clickhouse"
 	"github.com/lomik/graphite-clickhouse/helper/date"
+	"github.com/lomik/graphite-clickhouse/helper/errs"
 	chtest "github.com/lomik/graphite-clickhouse/helper/tests/clickhouse"
 	"github.com/lomik/graphite-clickhouse/pkg/where"
 	"github.com/stretchr/testify/assert"
@@ -475,6 +478,27 @@ func TestParseSeriesByTag(t *testing.T) {
 		{Op: TaggedTermEq, Key: "cpu", Value: "cpu-total"},
 		{Op: TaggedTermMatch, Key: "host", Value: `Vladimirs-MacBook-Pro\.local`},
 	})
+}
+
+func TestParseSeriesByTagGlobCap(t *testing.T) {
+	assert := assert.New(t)
+	require := require.New(t)
+
+	// 11 brace alternations would expand to 2^11 = 2048 values, over the
+	// where.MaxGlobExpansion cap: building the WHERE clause must return a
+	// 400 error instead of exhausting memory (or panicking)
+	query := "seriesByTag('name=" + strings.Repeat("{a,b}", 11) + "')"
+
+	config := config.New()
+	terms, err := ParseSeriesByTag(query, config)
+	require.NoError(err, "ParseSeriesByTag must accept the globbed value")
+
+	_, _, err = TaggedWhere(terms, false, false)
+	require.Error(err, "TaggedWhere must reject an expansion over the cap")
+
+	var coded errs.ErrorWithCode
+	require.ErrorAs(err, &coded)
+	assert.Equal(http.StatusBadRequest, coded.Code)
 }
 
 func newInt(i int) *int {
