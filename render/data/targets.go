@@ -128,7 +128,20 @@ TableLoop:
 		return nil
 	}
 
-	return fmt.Errorf("data tables is not specified for %v", tt.List[0])
+	return fmt.Errorf("data tables is not specified for context %q with interval %ds%s",
+		context, tf.Until-tf.From, targetsSuffix(tt.List),
+	)
+}
+
+// targetsSuffix appends the first and last queried target to error messages
+// for long target lists; short or empty lists add nothing (and must never be
+// indexed).
+func targetsSuffix(list []string) string {
+	if len(list) < 4 {
+		return ""
+	}
+
+	return fmt.Sprintf(" with targets: first: %q, last: %q", list[0], list[len(list)-1])
 }
 
 func (tt *Targets) GetRequestedAggregation(target string) (string, error) {
