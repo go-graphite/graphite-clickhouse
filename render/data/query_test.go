@@ -11,6 +11,7 @@ import (
 	v3pb "github.com/go-graphite/protocol/carbonapi_v3_pb"
 	"github.com/lomik/graphite-clickhouse/finder"
 	"github.com/lomik/graphite-clickhouse/helper/date"
+	"github.com/lomik/graphite-clickhouse/helper/point"
 	"github.com/lomik/graphite-clickhouse/helper/rollup"
 	"github.com/lomik/graphite-clickhouse/pkg/alias"
 	"github.com/lomik/graphite-clickhouse/pkg/reverse"
@@ -216,7 +217,7 @@ func TestPrepareLookup(t *testing.T) {
 	})
 
 	t.Run("non-aggregated non-reverse query", func(t *testing.T) {
-		cond := newCondition(5400, 1800, 5)
+		cond := newCondition(5400, 1800, 1000) // MaxDataPoints above the tested span, so the clamp leaves steps untouched
 		cond.aggregated = false
 		cond.isReverse = false
 		cond.prepareMetricsLists()
@@ -259,7 +260,7 @@ func TestPrepareLookup(t *testing.T) {
 	})
 
 	t.Run("reverse query with improper rules", func(t *testing.T) {
-		cond := newCondition(5400, 1800, 5)
+		cond := newCondition(5400, 1800, 1000) // MaxDataPoints above the tested span, so the clamp leaves steps untouched
 		cond.aggregated = false
 		cond.isReverse = true
 		cond.prepareMetricsLists()
@@ -289,7 +290,7 @@ func TestPrepareLookup(t *testing.T) {
 	})
 
 	t.Run("reverse query with proper rules", func(t *testing.T) {
-		cond := newCondition(5400, 1800, 5)
+		cond := newCondition(5400, 1800, 1000) // MaxDataPoints above the tested span, so the clamp leaves steps untouched
 		cond.rollupRules = newRules(true)
 		cond.aggregated = false
 		cond.isReverse = true
@@ -393,7 +394,7 @@ func TestPrepareLookup(t *testing.T) {
 
 func TestSetStep(t *testing.T) {
 	t.Run("unaggregated max", func(t *testing.T) {
-		cond := newCondition(1800, 0, 1)
+		cond := newCondition(1800, 0, 1000) // MaxDataPoints above the tested span, so the clamp leaves steps untouched
 		cond.prepareMetricsLists()
 		cond.prepareLookup()
 		cond.setStep(nil)
@@ -464,6 +465,61 @@ func TestSetStep(t *testing.T) {
 
 		step = 120
 		assert.Equal(t, step, cond.step)
+	})
+}
+
+func TestNonAggregatedStepHonoursMaxDataPoints(t *testing.T) {
+	// 5_sec.name.max with age (now - From) >= 3600 resolves to its 60s retention tier
+	newCondFunc := func(maxDataPoints int64) *conditions {
+		tf := TimeFrame{From: 0, Until: 2147483700, MaxDataPoints: maxDataPoints}
+		tt := NewTargets([]string{"5_sec.name.max"}, alias.New())
+		tt.pointsTable = "graphite.data"
+		tt.rollupRules = newRules(false)
+
+		cond := &conditions{TimeFrame: &tf, Targets: tt}
+		cond.metricsUnreverse = []string{"5_sec.name.max"}
+		cond.metricsRequested = []string{"5_sec.name.max"}
+		cond.metricsLookup = []string{"5_sec.name.max"}
+		return cond
+	}
+
+	t.Run("clamped to maxDataPoints", func(t *testing.T) {
+		const maxDataPoints = 1000
+		cond := newCondFunc(maxDataPoints)
+		assert.False(t, cond.aggregated)
+		assert.NoError(t, cond.prepareLookup())
+		cond.setStep(nil)
+
+		assert.GreaterOrEqual(t, cond.step, (cond.Until-cond.From)/maxDataPoints)
+		assert.Zero(t, cond.step%60)
+
+		// the step the reply is sized with must honour maxDataPoints too
+		d := &data{Data: &Data{Points: point.NewPoints()}}
+		metricID := d.Points.MetricIDBytes([]byte("5_sec.name.max"))
+		d.setSteps(cond)
+
+		step, err := d.GetStep(metricID)
+		assert.NoError(t, err)
+		assert.GreaterOrEqual(t, int64(step), cond.step)
+		assert.LessOrEqual(t, (cond.Until-cond.From)/int64(step), int64(maxDataPoints))
+	})
+
+	t.Run("not clamped when maxDataPoints is not positive", func(t *testing.T) {
+		for _, maxDataPoints := range []int64{0, -1} {
+			cond := newCondFunc(maxDataPoints)
+			assert.NoError(t, cond.prepareLookup())
+			cond.setStep(nil)
+
+			assert.Equal(t, int64(60), cond.step)
+
+			d := &data{Data: &Data{Points: point.NewPoints()}}
+			metricID := d.Points.MetricIDBytes([]byte("5_sec.name.max"))
+			d.setSteps(cond)
+
+			step, err := d.GetStep(metricID)
+			assert.NoError(t, err)
+			assert.Equal(t, uint32(60), step)
+		}
 	})
 }
 
