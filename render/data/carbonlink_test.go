@@ -2,6 +2,10 @@ package data
 
 import (
 	"context"
+	"encoding/binary"
+	"io"
+	"net"
+	"runtime"
 	"sort"
 	"testing"
 	"time"
@@ -11,6 +15,7 @@ import (
 	graphitePickle "github.com/lomik/graphite-pickle"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 type carbonlinkMocked struct {
@@ -81,4 +86,70 @@ func TestQueryCarbonlink(t *testing.T) {
 	carbonlink = nil
 	emptyPoints := queryCarbonlink(context.Background(), carbonlink, metrics)()
 	assert.Nil(t, emptyPoints, "points are not nil")
+}
+
+// TestCarbonlinkDeclaredLengthBounded checks that a carbonlink reply whose pickle
+// BINSTRING declares a length far larger than the received frame body cannot force
+// a large allocation: the decoder must bound its preallocation by what it received,
+// the fetch must degrade to an empty point set, and the daemon must survive.
+// The frame is 9 bytes on the wire: 4-byte big-endian frame length 5, then the
+// 5-byte pickle body: opcode 'T' (BINSTRING) + 4-byte little-endian declared
+// length 0x10000000 (256 MiB) with no payload bytes.
+func TestCarbonlinkDeclaredLengthBounded(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+
+	// reply frames are served by a goroutine; each connection gets one request
+	// (read and discarded) and the malformed reply
+	declaredLength := uint32(256 << 20) // 256 MiB, fits in 4 bytes
+	body := []byte{'T', byte(declaredLength), byte(declaredLength >> 8), byte(declaredLength >> 16), byte(declaredLength >> 24)}
+	require.Equal(t, uint32(0x10000000), declaredLength)
+	require.Len(t, body, 5)
+
+	frame := make([]byte, 4+len(body))
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(body)))
+	copy(frame[4:], body)
+
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return // listener closed
+			}
+			go func() {
+				defer conn.Close()
+				_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+
+				// consume the framed cache-query request
+				var size [4]byte
+				if _, err := io.ReadFull(conn, size[:]); err != nil {
+					return
+				}
+				reqBody := make([]byte, binary.BigEndian.Uint32(size[:]))
+				if _, err := io.ReadFull(conn, reqBody); err != nil {
+					return
+				}
+
+				if _, err := conn.Write(frame); err != nil {
+					return
+				}
+			}()
+		}
+	}()
+
+	cl := &carbonlinkClient{
+		carbonlinkFetcher: graphitePickle.NewCarbonlinkClient(listener.Addr().String(), 1, 1, 2*time.Second, 2*time.Second),
+		totalTimeout:      3 * time.Second,
+	}
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	points := queryCarbonlink(context.Background(), cl, []string{"probe.metric"})()
+	runtime.ReadMemStats(&after)
+
+	delta := after.TotalAlloc - before.TotalAlloc
+	assert.Less(t, delta, uint64(8)<<20, "decoder allocated %d bytes for a 9-byte reply", delta)
+	assert.NotNil(t, points, "points are nil")
+	assert.Equal(t, 0, points.Len(), "points are not empty")
 }
