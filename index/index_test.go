@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/lomik/graphite-clickhouse/config"
 )
 
 func TestWriteJSONEmptyRows(t *testing.T) {
@@ -94,4 +97,40 @@ func writeRows(rows []string) ([]string, error) {
 	}
 
 	return metrics, nil
+}
+
+// TestIndexHandlerSanitizesClickHouseErrors proves /metrics/index.json does
+// not echo the ClickHouse error body: the answer is the sanitized one
+// clickhouse.HandleError gives for the storage error.
+func TestIndexHandlerSanitizesClickHouseErrors(t *testing.T) {
+	const chBody = "Code: 60. DB::Exception: Table default.graphite_tagged doesn't exist (UNKNOWN_TABLE)"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(chBody))
+	}))
+	defer srv.Close()
+
+	cfg := config.New()
+	cfg.ClickHouse.URL = srv.URL
+	cfg.ClickHouse.IndexTable = "graphite_tagged"
+
+	h := NewHandler(cfg)
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics/index.json", nil))
+
+	body := w.Body.String()
+	if strings.Contains(body, "DB::Exception") || strings.Contains(body, "doesn't exist") {
+		t.Fatalf("ClickHouse error body leaked into index error answer: %s", body)
+	}
+
+	// a missing default table maps to 503 "Storage default tables damaged"
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 with the HandleError answer, got %d: %s", w.Code, body)
+	}
+
+	if !strings.Contains(body, "Storage default tables damaged") {
+		t.Fatalf("expected the generic HandleError message, got: %s", body)
+	}
 }
