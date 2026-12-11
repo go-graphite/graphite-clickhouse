@@ -11,6 +11,8 @@ jobs:
   tests:
     env:
       CGO_ENABLED: 0
+      # non-secret gate: the token value itself is exposed to the push step only
+      PACKAGECLOUD_TOKEN_SET: ${{ secrets.PACKAGECLOUD_TOKEN != '' }}
     name: Test code
     runs-on: ubuntu-latest
     strategy:
@@ -108,7 +110,7 @@ jobs:
           md5sum
 
     - name: Push packages to the autobuilds repo
-      if: ${{ github.event_name == 'push' && matrix.go == '^1' }} # only when built from master with latest go
+      if: ${{ github.event_name == 'push' && matrix.go == '^1' && env.PACKAGECLOUD_TOKEN_SET == 'true' }} # only when built from master with latest go and the token is set
       run: make DEVEL=1 packagecloud-autobuilds
       env:
         PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}

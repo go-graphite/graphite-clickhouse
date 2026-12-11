@@ -28,7 +28,13 @@ contents:
   - src: "out/${NAME}-linux-${ARCH}"
     dst: /usr/bin/${NAME}
     expand: true
-    # docs
+  # the daemon writes its log here; create the directory with the package
+  - dst: /var/log/${NAME}
+    type: dir
+    file_info:
+      mode: 0755
+    expand: true
+  # docs
   - src: LICENSE
     dst: /usr/share/doc/${NAME}/LICENSE
     expand: true
