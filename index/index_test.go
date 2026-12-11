@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/lomik/graphite-clickhouse/config"
 )
 
 func TestWriteJSONEmptyRows(t *testing.T) {
@@ -71,8 +74,43 @@ func indexForBytes(b []byte) *Index {
 	buffer := bytes.NewBuffer(b)
 
 	return &Index{
-		config:     nil,
+		config:     config.New(),
 		rowsReader: io.NopCloser(buffer),
+	}
+}
+
+func TestIndexJSONSkipsBlacklisted(t *testing.T) {
+	rows := []string{
+		"secret.cpu",
+		"public.cpu",
+		"a.secret.b",
+		"secret.",
+	}
+
+	index := indexForBytes([]byte(strings.Join(rows, "\n")))
+	index.config.Common.Blacklist = []*regexp.Regexp{regexp.MustCompile(`^secret\.`)}
+
+	mockResponse := httptest.NewRecorder()
+
+	err := index.WriteJSON(mockResponse)
+	if err != nil {
+		t.Fatalf("WriteJSON error: %s", err)
+	}
+
+	body := mockResponse.Body.String()
+
+	if strings.Contains(body, "secret.cpu") {
+		t.Fatalf("blacklisted path leaked into index.json: %s", body)
+	}
+
+	var metrics []string
+
+	if err := json.Unmarshal(mockResponse.Body.Bytes(), &metrics); err != nil {
+		t.Fatalf("json error: %s", err)
+	}
+
+	if len(metrics) != 2 || metrics[0] != "public.cpu" || metrics[1] != "a.secret.b" {
+		t.Fatalf("wrong metrics contents: %s", metrics)
 	}
 }
 

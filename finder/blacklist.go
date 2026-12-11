@@ -21,6 +21,20 @@ func WrapBlacklist(f Finder, blacklist []*regexp.Regexp) *BlacklistFinder {
 	}
 }
 
+// Blacklisted reports whether path matches any of the deny expressions of
+// [common] target-blacklist. It is applied to paths as resolved by a finder
+// (or as read from the index and the tagged table), so equivalent glob
+// spellings of a denied metric cannot bypass the deny list.
+func Blacklisted(blacklist []*regexp.Regexp, path []byte) bool {
+	for i := 0; i < len(blacklist); i++ {
+		if blacklist[i].Match(path) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (p *BlacklistFinder) Execute(ctx context.Context, config *config.Config, query string, from int64, until int64) (err error) {
 	for i := 0; i < len(p.blacklist); i++ {
 		if p.blacklist[i].MatchString(query) {
@@ -37,7 +51,7 @@ func (p *BlacklistFinder) List() [][]byte {
 		return [][]byte{}
 	}
 
-	return p.wrapped.List()
+	return p.filter(p.wrapped.List())
 }
 
 // For Render
@@ -46,7 +60,28 @@ func (p *BlacklistFinder) Series() [][]byte {
 		return [][]byte{}
 	}
 
-	return p.wrapped.Series()
+	return p.filter(p.wrapped.Series())
+}
+
+// filter drops every resolved row the deny list rejects. Rows are matched
+// exactly as the wrapped finder returns them: tagged rows keep their encoded
+// name?tag=value form.
+func (p *BlacklistFinder) filter(rows [][]byte) [][]byte {
+	if len(p.blacklist) == 0 || len(rows) == 0 {
+		return rows
+	}
+
+	res := make([][]byte, 0, len(rows))
+
+	for i := range rows {
+		if Blacklisted(p.blacklist, rows[i]) {
+			continue
+		}
+
+		res = append(res, rows[i])
+	}
+
+	return res
 }
 
 func (p *BlacklistFinder) Abs(v []byte) []byte {

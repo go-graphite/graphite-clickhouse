@@ -161,5 +161,12 @@ func FindTagged(ctx context.Context, config *config.Config, terms []TaggedTerm, 
 		return nil, err
 	}
 
+	// the deny list is also enforced on the resolved rows of the tagged
+	// branch (seriesByTag and prometheus remote_read), not only on the raw
+	// query text of the plain finder
+	if len(config.Common.Blacklist) > 0 {
+		return Result(WrapBlacklist(fnd, config.Common.Blacklist)), nil
+	}
+
 	return Result(fnd), nil
 }
