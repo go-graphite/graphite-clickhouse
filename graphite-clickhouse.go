@@ -41,6 +41,21 @@ import (
 // Version of graphite-clickhouse
 const Version = "0.14.0"
 
+const (
+	// httpReadHeaderTimeout bounds the time to read request headers
+	// (slowloris protection).
+	httpReadHeaderTimeout = 10 * time.Second
+
+	// httpReadTimeout bounds the time to read the whole request body. A
+	// stalled body pins the handler goroutine and the parsed-so-far memory
+	// for as long as it keeps trickling data, so the exchange needs a
+	// deadline beyond header arrival.
+	httpReadTimeout = 1 * time.Minute
+
+	// httpIdleTimeout bounds how long an idle keep-alive connection is kept.
+	httpIdleTimeout = 2 * time.Minute
+)
+
 func init() {
 	scope.Version = Version
 }
@@ -542,7 +557,20 @@ func main() {
 			listen = *pprof
 		}
 
-		go func() { log.Fatal(http.ListenAndServe(listen, nil)) }()
+		// same timeouts as the main server; profiles requested with
+		// ?seconds= longer than the write timeout are cut off when the
+		// write deadline hits
+		go func() {
+			pprofSrv := &http.Server{
+				Addr:              listen,
+				ReadHeaderTimeout: httpReadHeaderTimeout,
+				ReadTimeout:       httpReadTimeout,
+				WriteTimeout:      cfg.RequestTimeout(),
+				IdleTimeout:       httpIdleTimeout,
+			}
+
+			log.Fatal(pprofSrv.ListenAndServe())
+		}()
 	}
 
 	/* CONSOLE COMMANDS start */
@@ -605,8 +633,12 @@ func main() {
 	var exitWait sync.WaitGroup
 
 	srv = &http.Server{
-		Addr:    cfg.Common.Listen,
-		Handler: mux,
+		Addr:              cfg.Common.Listen,
+		Handler:           mux,
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		ReadTimeout:       httpReadTimeout,
+		WriteTimeout:      cfg.RequestTimeout(),
+		IdleTimeout:       httpIdleTimeout,
 	}
 
 	exitWait.Add(1)
