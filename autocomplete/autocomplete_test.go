@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"testing"
 	"time"
@@ -897,4 +898,41 @@ func TestHandler_ServeValuesWithMixedOperators(t *testing.T) {
 
 	testResponce(t, 0, h, &test, "")
 	assert.Equal(t, uint64(2), srv.Queries()) // Cost query only for equality terms
+}
+
+func TestAutocompleteValuesSkipBlacklisted(t *testing.T) {
+	timeNow = func() time.Time {
+		return time.Unix(1669714247, 0)
+	}
+
+	metrics.DisableMetrics()
+
+	srv := chtest.NewTestServer()
+	defer srv.Close()
+
+	cfg, _ := config.DefaultConfig()
+	cfg.ClickHouse.URL = srv.URL
+	cfg.ClickHouse.TaggedTable = "graphite_tagged"
+	cfg.Common.Blacklist = []*regexp.Regexp{regexp.MustCompile(`^secret\.`)}
+
+	h := NewValues(cfg)
+
+	now := timeNow()
+	fromDate, untilDate := dateString(h.config.ClickHouse.TaggedAutocompleDays, now)
+
+	// tag=name is rewritten to __name__, its values are metric paths
+	srv.AddResponce(
+		`SELECT substr(Tag1, 10) AS value FROM graphite_tagged  WHERE `+
+			`(Tag1 LIKE '\\_\\_name\\_\\_=%') AND (Date >= '`+fromDate+`' AND Date <= '`+untilDate+`') GROUP BY value ORDER BY value LIMIT 10000`,
+		&chtest.TestResponse{
+			Body: []byte("secret.cpu\npublic.cpu\na.secret.b\n"),
+		})
+
+	test := testStruct{
+		request:  NewRequest("GET", srv.URL+"/tags/autoComplete/values?tag=name&limit=10000", nil),
+		wantCode: http.StatusOK,
+		want:     `["public.cpu","a.secret.b"]`,
+	}
+
+	testResponce(t, 0, h, &test, "")
 }

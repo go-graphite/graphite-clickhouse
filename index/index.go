@@ -87,6 +87,11 @@ func (i *Index) WriteJSON(w http.ResponseWriter) error {
 			continue
 		}
 
+		// never enumerate a path the operator deny list rejects
+		if finder.Blacklisted(i.config.Common.Blacklist, b) {
+			continue
+		}
+
 		json_b, err := json.Marshal(string(b))
 		if err != nil {
 			return err

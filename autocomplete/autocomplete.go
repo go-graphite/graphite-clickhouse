@@ -514,6 +514,27 @@ func (h *Handler) ServeTags(w http.ResponseWriter, r *http.Request) {
 // 	return query
 // }
 
+// dropBlacklisted removes rows the operator deny list ([common]
+// target-blacklist) rejects. Applied to metric paths only (the values of the
+// name tag); plain tag names are not paths and are left alone.
+func (h *Handler) dropBlacklisted(rows []string) []string {
+	if len(h.config.Common.Blacklist) == 0 || len(rows) == 0 {
+		return rows
+	}
+
+	res := make([]string, 0, len(rows))
+
+	for i := range rows {
+		if finder.Blacklisted(h.config.Common.Blacklist, []byte(rows[i])) {
+			continue
+		}
+
+		res = append(res, rows[i])
+	}
+
+	return res
+}
+
 func (h *Handler) ServeValues(w http.ResponseWriter, r *http.Request) {
 	start := timeNow()
 	status := http.StatusOK
@@ -725,6 +746,12 @@ func (h *Handler) ServeValues(w http.ResponseWriter, r *http.Request) {
 		rows = strings.Split(stringutils.UnsafeString(body), "\n")
 		if len(rows) > 0 && rows[len(rows)-1] == "" {
 			rows = rows[:len(rows)-1]
+		}
+
+		// the values of the name tag are metric paths, so the deny list
+		// applies to them; values of other tags are not paths
+		if tag == "__name__" {
+			rows = h.dropBlacklisted(rows)
 		}
 
 		metricsCount = int64(len(rows))
