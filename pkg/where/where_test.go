@@ -2,9 +2,13 @@ package where
 
 import (
 	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/lomik/graphite-clickhouse/helper/errs"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGlobExpandSimple(t *testing.T) {
@@ -36,6 +40,30 @@ func TestGlobExpandSimple(t *testing.T) {
 			assert.Equal(t, tt.want, got, "Expand() result")
 		})
 	}
+}
+
+func TestGlobExpandSimpleCap(t *testing.T) {
+	// 10 brace groups expand to 2^10 = 1024 values: exactly at the
+	// cap, the expansion must still succeed
+	t.Run("at cap", func(t *testing.T) {
+		var got []string
+		err := GlobExpandSimple(strings.Repeat("{a,b}", 10), "", &got)
+		assert.NoError(t, err)
+		assert.Equal(t, 1024, len(got))
+	})
+
+	// 11 brace groups would expand to 2^11 = 2048 values: over the cap
+	// the expansion must fail with HTTP 400 instead of exhausting memory
+	t.Run("over cap", func(t *testing.T) {
+		var got []string
+		err := GlobExpandSimple(strings.Repeat("{a,b}", 11), "", &got)
+		require.Error(t, err)
+		assert.LessOrEqual(t, len(got), 1024)
+
+		var coded errs.ErrorWithCode
+		require.ErrorAs(t, err, &coded)
+		assert.Equal(t, http.StatusBadRequest, coded.Code)
+	})
 }
 
 func TestGlobToRegexp(t *testing.T) {
