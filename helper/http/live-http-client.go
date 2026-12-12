@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,30 @@ func DoHTTPOverTCP(ctx context.Context, transport *http.Transport, req *http.Req
 	conn, err := transport.DialContext(ctx, TCPNetwork, req.URL.Host)
 	if err != nil {
 		return nil, err
+	}
+
+	// DialContext is the plaintext dialer: the transport's TLS configuration
+	// is applied only here, so an https DSN would otherwise send the
+	// credentials in clear over the wire.
+	if req.URL.Scheme == "https" {
+		tlsConf := transport.TLSClientConfig
+		if tlsConf == nil {
+			tlsConf = &tls.Config{MinVersion: tls.VersionTLS12}
+		} else {
+			tlsConf = tlsConf.Clone()
+		}
+
+		if tlsConf.ServerName == "" {
+			tlsConf.ServerName = req.URL.Hostname()
+		}
+
+		tlsConn := tls.Client(conn, tlsConf)
+		if err = tlsConn.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+
+		conn = tlsConn
 	}
 
 	err = conn.SetDeadline(time.Now().Add(timeout))
