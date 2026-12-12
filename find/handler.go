@@ -48,7 +48,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	)
 
 	username := r.Header.Get("X-Forwarded-User")
-	limiter := h.config.GetUserTagsLimiter(username)
+	limiter := h.config.GetUserFindLimiter(username)
 
 	defer func() {
 		if rec := recover(); rec != nil {

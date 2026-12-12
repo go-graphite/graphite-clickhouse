@@ -152,9 +152,8 @@ func GetQueryParam(username string, cfg *config.Config, m *MultiTarget) (*config
 // Fetch fetches the parsed ClickHouse data returns CHResponses
 func (m *MultiTarget) Fetch(ctx context.Context, cfg *config.Config, chContext string, qlimiter limiter.ServerLimiter, queueDuration *time.Duration) (CHResponses, error) {
 	var (
-		lock    sync.RWMutex
-		wg      sync.WaitGroup
-		entered int
+		lock sync.RWMutex
+		wg   sync.WaitGroup
 	)
 
 	logger := scope.Logger(ctx)
@@ -170,13 +169,23 @@ func (m *MultiTarget) Fetch(ctx context.Context, cfg *config.Config, chContext s
 	dataTimeout := getDataTimeout(cfg, m)
 
 	ctxTimeout, cancel := context.WithTimeout(ctx, dataTimeout)
-	defer func() {
-		for i := 0; i < entered; i++ {
-			qlimiter.Leave(ctxTimeout, "render")
+	defer cancel()
+
+	if qlimiter.Enabled() {
+		// one slot for the whole data phase: accounting is per request,
+		// never per timeframe, so a request with more timeframes than the
+		// pool capacity can not occupy the whole pool and then wait on
+		// itself for the slots it holds
+		start := time.Now()
+		err = qlimiter.Enter(ctxTimeout, "render")
+		*queueDuration += time.Since(start)
+
+		if err != nil {
+			return EmptyResponse(), err
 		}
 
-		cancel()
-	}()
+		defer qlimiter.Leave(ctxTimeout, "render")
+	}
 
 	errors := make([]error, 0, len(*m))
 	query := newQuery(cfg, len(*m))
@@ -201,25 +210,6 @@ func (m *MultiTarget) Fetch(ctx context.Context, cfg *config.Config, chContext s
 			logger.Error("data tables is not specified", zap.Error(err))
 
 			return EmptyResponse(), err
-		}
-
-		if qlimiter.Enabled() {
-			start := time.Now()
-			err = qlimiter.Enter(ctxTimeout, "render")
-			*queueDuration += time.Since(start)
-
-			if err != nil {
-				// status = http.StatusServiceUnavailable
-				// queueFail = true
-				// http.Error(w, err.Error(), status)
-				lock.Lock()
-				errors = append(errors, err)
-				lock.Unlock()
-
-				break
-			}
-
-			entered++
 		}
 
 		wg.Add(1)
