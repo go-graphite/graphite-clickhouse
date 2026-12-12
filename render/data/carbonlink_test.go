@@ -117,6 +117,7 @@ func TestCarbonlinkDeclaredLengthBounded(t *testing.T) {
 			if err != nil {
 				return // listener closed
 			}
+
 			go func() {
 				defer conn.Close()
 				_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
@@ -126,6 +127,7 @@ func TestCarbonlinkDeclaredLengthBounded(t *testing.T) {
 				if _, err := io.ReadFull(conn, size[:]); err != nil {
 					return
 				}
+
 				reqBody := make([]byte, binary.BigEndian.Uint32(size[:]))
 				if _, err := io.ReadFull(conn, reqBody); err != nil {
 					return
@@ -144,8 +146,11 @@ func TestCarbonlinkDeclaredLengthBounded(t *testing.T) {
 	}
 
 	var before, after runtime.MemStats
+
 	runtime.ReadMemStats(&before)
+
 	points := queryCarbonlink(context.Background(), cl, []string{"probe.metric"})()
+
 	runtime.ReadMemStats(&after)
 
 	delta := after.TotalAlloc - before.TotalAlloc
