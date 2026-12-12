@@ -42,6 +42,7 @@ func newTestHandler(t *testing.T, maxTargetsPerRequest int) (*Handler, *atomic.I
 
 	chServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		chRequests.Add(1)
+
 		_, _ = w.Write(nil)
 	}))
 	t.Cleanup(chServer.Close)
@@ -152,12 +153,14 @@ func TestRenderRejectsTooManyTargets(t *testing.T) {
 	form.Set("from", "1000")
 	form.Set("until", "2000")
 	form.Set("format", "pickle")
+
 	for _, target := range []string{"a.b", "c.d", "e.f", "g.h"} {
 		form.Add("target", target)
 	}
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -179,10 +182,12 @@ func TestRenderRejectsTooManyTargetsProtobuf(t *testing.T) {
 			MaxDataPoints:  100,
 		})
 	}
+
 	body, err := mfr.Marshal()
 	require.NoError(t, err)
 
 	r := httptest.NewRequest(http.MethodPost, "/render/?format=carbonapi_v3_pb", bytes.NewReader(body))
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -204,6 +209,7 @@ func TestRenderAllowsTargetsWithinLimit(t *testing.T) {
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -226,6 +232,7 @@ func TestRenderRejectsInvertedRange(t *testing.T) {
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)

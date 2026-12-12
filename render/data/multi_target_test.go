@@ -159,6 +159,7 @@ func TestCheckMetricsLimitCountsDuplicates(t *testing.T) {
 
 	targets := NewTargets([]string{"dup.target"}, alias.New())
 	res := dupFinderResult{}
+
 	for i := 0; i < 6; i++ {
 		targets.AM.MergeTarget(res, "dup.target", false)
 	}
@@ -175,6 +176,7 @@ func TestCheckMetricsLimitCountsDuplicates(t *testing.T) {
 	require.Error(t, err)
 
 	var e errs.ErrorWithCode
+
 	assert.True(t, errors.As(err, &e))
 	assert.Contains(t, e.Error(), "metrics limit exceeded")
 	assert.Equal(t, http.StatusForbidden, e.Code)
@@ -186,6 +188,7 @@ func TestCheckMetricsLimitWithinLimit(t *testing.T) {
 
 	targets := NewTargets([]string{"dup.target"}, alias.New())
 	res := dupFinderResult{}
+
 	for i := 0; i < 5; i++ {
 		targets.AM.MergeTarget(res, "dup.target", false)
 	}
