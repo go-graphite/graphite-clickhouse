@@ -227,6 +227,22 @@ func (m *MultiTarget) Fetch(ctx context.Context, cfg *config.Config, chContext s
 		go func(cond *conditions) {
 			defer wg.Done()
 
+			// never let a panicking render worker kill the whole process:
+			// degrade this request into a 500 error instead
+			defer func() {
+				if rec := recover(); rec != nil {
+					logger.Error(
+						"panic in render worker",
+						zap.Any("reason", rec),
+						zap.Stack("stack"),
+					)
+
+					lock.Lock()
+					errors = append(errors, errs.NewErrorWithCode("internal render error", http.StatusInternalServerError))
+					lock.Unlock()
+				}
+			}()
+
 			err := query.getDataPoints(ctxTimeout, cond)
 			if err != nil {
 				lock.Lock()
