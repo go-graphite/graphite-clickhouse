@@ -101,6 +101,29 @@ func TestSelectDataTableTime(t *testing.T) {
 	}
 }
 
+func TestSelectDataTableEmptyListError(t *testing.T) {
+	cfg := config.New()
+	cfg.DataTable = []config.DataTable{
+		{
+			Table:      "graphite_data",
+			ContextMap: map[string]bool{config.ContextGraphite: true},
+		},
+	}
+
+	tf := &TimeFrame{1000, 2800, 1} // interval 1800s
+
+	tt := NewTargets(nil, nil)
+	err := tt.selectDataTable(cfg, tf, config.ContextPrometheus)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), `context "prometheus"`)
+	assert.Contains(t, err.Error(), "with interval 1800s")
+
+	// with enough targets the error also names the first and last target
+	tt = NewTargets([]string{"a.b", "c.d", "e.f", "g.h", "i.j"}, nil)
+	err = tt.selectDataTable(cfg, tf, config.ContextPrometheus)
+	assert.ErrorContains(t, err, `with targets: first: "a.b", last: "i.j"`)
+}
+
 func TestSelectDataTableMatch(t *testing.T) {
 	cfg := config.New()
 	cfg.DataTable = []config.DataTable{
