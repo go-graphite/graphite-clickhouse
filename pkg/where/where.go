@@ -15,8 +15,18 @@ func unsafeString(b []byte) string {
 	return *(*string)(unsafe.Pointer(&b))
 }
 
+// MaxGlobExpansion is the maximum number of values a brace glob in a
+// caller-supplied tag value may expand to. Expansions over the cap are
+// rejected, so a request cannot exhaust memory by nesting brace
+// alternations (each group doubles the number of values).
+const MaxGlobExpansion = 1024
+
 // workaraund for Grafana multi-value variables, expand S{a,b,c}E to [SaE,SbE,ScE]
 func GlobExpandSimple(value, prefix string, result *[]string) error {
+	if len(*result) >= MaxGlobExpansion {
+		return errs.NewErrorWithCode(fmt.Sprintf("glob expands to more than %d values", MaxGlobExpansion), http.StatusBadRequest)
+	}
+
 	if len(value) == 0 {
 		// we at the end of glob
 		*result = append(*result, prefix)
