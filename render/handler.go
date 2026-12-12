@@ -152,9 +152,8 @@ func (h *Handler) finder(fetchRequests data.MultiTarget, ctx context.Context, lo
 		// one slot for the whole finder phase: accounting is per request,
 		// never per target, so a request with more targets than the pool
 		// capacity can not occupy the whole pool and then wait on itself
-		// for the slots it holds
-
-		// no reason wait longer than index-timeout
+		// for the slots it holds.
+		// No reason wait longer than index-timeout.
 		limitCtx, cancel := context.WithTimeout(ctx, h.config.ClickHouse.IndexTimeout)
 		defer cancel()
 

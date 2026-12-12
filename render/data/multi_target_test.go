@@ -178,13 +178,17 @@ func TestMultiTargetFetchHoldsOneSlot(t *testing.T) {
 
 	// the test controls when the blocked data queries complete
 	var releaseOnce sync.Once
+
 	releaseCh := make(chan struct{})
 	release := func() { releaseOnce.Do(func() { close(releaseCh) }) }
+
 	defer release()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dataStarted <- struct{}{}
+
 		<-releaseCh
+
 		_, _ = w.Write(nil)
 	}))
 	t.Cleanup(srv.Close)
@@ -254,6 +258,7 @@ func TestMultiTargetFetchHoldsOneSlot(t *testing.T) {
 	if tryErr == nil {
 		qlimiter.Leave(context.Background(), "render")
 	}
+
 	assert.NoError(t, tryErr, "data phase must hold at most one limiter slot")
 
 	release()
