@@ -433,6 +433,7 @@ func TestTaggedWhere_BothFeatureFlags(t *testing.T) {
 // backslash: a quote preceded by an odd number of backslashes is escaped.
 func countUnescapedQuotes(s string) int {
 	n := 0
+
 	for i := 0; i < len(s); i++ {
 		if s[i] != '\'' {
 			continue
@@ -447,6 +448,7 @@ func countUnescapedQuotes(s string) int {
 			n++
 		}
 	}
+
 	return n
 }
 
