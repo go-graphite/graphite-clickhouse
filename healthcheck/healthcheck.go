@@ -104,6 +104,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				// resp is nil on transport errors: do not dereference it
 				atomic.StoreInt32(&h.failed, 1)
 				failed = 1
+
 				break
 			}
 
