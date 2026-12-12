@@ -568,6 +568,7 @@ func TestParseSeriesByTagGlobCap(t *testing.T) {
 	require.Error(err, "TaggedWhere must reject an expansion over the cap")
 
 	var coded errs.ErrorWithCode
+
 	require.ErrorAs(err, &coded)
 	assert.Equal(http.StatusBadRequest, coded.Code)
 }
