@@ -150,6 +150,7 @@ func (q *query) getDataPoints(ctx context.Context, cond *conditions) error {
 		if q.cStep != nil {
 			q.cStep.doneTarget()
 		}
+
 		return nil
 	}
 

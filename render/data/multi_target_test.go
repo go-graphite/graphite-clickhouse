@@ -43,6 +43,7 @@ func TestFetchWorkerPanicBecomesError(t *testing.T) {
 	assert.Error(t, err)
 
 	var e errs.ErrorWithCode
+
 	assert.True(t, errors.As(err, &e))
 	assert.Equal(t, "internal render error", e.Error())
 	assert.Equal(t, 500, e.Code)
