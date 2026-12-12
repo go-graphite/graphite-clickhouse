@@ -155,16 +155,28 @@ func quote(value interface{}) string {
 }
 
 func quoteRegex(key, value string) string {
-	startLine := value[0] == '^'
-	if startLine {
-		return fmt.Sprintf("'^%s%s%s'", key, opEq, escapeRegex(value[1:]))
+	k := escape(regexp.QuoteMeta(key))
+
+	if value[0] == '^' {
+		return fmt.Sprintf("'^%s%s%s'", k, opEq, escapeRegex(value[1:]))
 	}
 
-	return fmt.Sprintf("'^%s%s.*%s'", key, opEq, escapeRegex(value))
+	return fmt.Sprintf("'^%s%s.*%s'", k, opEq, escapeRegex(value))
 }
 
-func Like(field, s string) string {
-	return fmt.Sprintf("%s LIKE '%s'", field, s)
+// LikeEscape escapes s so that it is literal both as a ClickHouse
+// string-literal body and as a LIKE pattern body.
+func LikeEscape(s string) string {
+	return likeEscape(s)
+}
+
+// LikePattern builds a LIKE predicate from an already-escaped pattern;
+// callers insert '%' themselves where a wildcard is intended. The
+// escapedPattern argument must have been escaped with LikeEscape (or be
+// built only from escaped material and wildcards): passing raw input
+// allows SQL injection.
+func LikePattern(field, escapedPattern string) string {
+	return fmt.Sprintf("%s LIKE '%s'", field, escapedPattern)
 }
 
 func Eq(field, value interface{}) string {

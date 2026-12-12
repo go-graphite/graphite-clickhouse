@@ -204,7 +204,7 @@ func ConcatMatchKV(key, value string) string {
 
 func Match(field string, key, value string) string {
 	if len(value) == 0 || value == "*" {
-		return Like(field, key+"=%")
+		return LikePattern(field, LikeEscape(key+"=")+"%")
 	}
 
 	expr := ConcatMatchKV(key, value)

@@ -122,9 +122,16 @@ func (term *TaggedTerm) concat() string {
 	return term.Key + "=" + term.Value
 }
 
+// concatMask returns a LIKE pattern for the term: every literal
+// character is escaped, and only a '*' in the requested value becomes a
+// SQL wildcard.
 func (term *TaggedTerm) concatMask() string {
-	v := strings.ReplaceAll(term.Value, "*", "%")
-	return fmt.Sprintf("%s=%s", term.Key, v)
+	parts := strings.Split(term.Value, "*")
+	for i := range parts {
+		parts[i] = where.LikeEscape(parts[i])
+	}
+
+	return where.LikeEscape(term.Key+"=") + strings.Join(parts, "%")
 }
 
 func TaggedTermWhere1(term *TaggedTerm, useCarbonBehaviour, dontMatchMissingTags bool) (string, error) {
@@ -139,7 +146,7 @@ func TaggedTermWhere1(term *TaggedTerm, useCarbonBehaviour, dontMatchMissingTags
 		}
 
 		if strings.Contains(term.Value, "*") {
-			return where.Like("Tag1", term.concatMask()), nil
+			return where.LikePattern("Tag1", term.concatMask()), nil
 		}
 
 		var values []string
@@ -167,7 +174,7 @@ func TaggedTermWhere1(term *TaggedTerm, useCarbonBehaviour, dontMatchMissingTags
 		}
 
 		if strings.Contains(term.Value, "*") {
-			whereLike := where.Like("x", term.concatMask())
+			whereLike := where.LikePattern("x", term.concatMask())
 			return fmt.Sprintf("%sNOT arrayExists((x) -> %s, Tags)", whereLikeAnyVal, whereLike), nil
 		}
 
@@ -213,7 +220,7 @@ func TaggedTermWhereN(term *TaggedTerm, useCarbonBehaviour, dontMatchMissingTags
 		}
 
 		if strings.Contains(term.Value, "*") {
-			return fmt.Sprintf("arrayExists((x) -> %s, Tags)", where.Like("x", term.concatMask())), nil
+			return fmt.Sprintf("arrayExists((x) -> %s, Tags)", where.LikePattern("x", term.concatMask())), nil
 		}
 
 		var values []string
@@ -246,7 +253,7 @@ func TaggedTermWhereN(term *TaggedTerm, useCarbonBehaviour, dontMatchMissingTags
 		}
 
 		if strings.Contains(term.Value, "*") {
-			whereLike := where.Like("x", term.concatMask())
+			whereLike := where.LikePattern("x", term.concatMask())
 			return fmt.Sprintf("%sNOT arrayExists((x) -> %s, Tags)", whereLikeAnyVal, whereLike), nil
 		}
 
