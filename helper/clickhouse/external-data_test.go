@@ -146,6 +146,7 @@ func TestDebugDumpWritesNothingWhenDisabled(t *testing.T) {
 			entries, err := os.ReadDir(".")
 			assert.NoError(t, err)
 			assert.Empty(t, entries, "no files in the working directory")
+
 			if c.dir != "" {
 				entries, err := os.ReadDir(c.dir)
 				assert.NoError(t, err)
