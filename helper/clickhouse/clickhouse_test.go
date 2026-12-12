@@ -1,10 +1,15 @@
 package clickhouse
 
 import (
+	"context"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_extractClickhouseError(t *testing.T) {
@@ -60,6 +65,70 @@ func Test_extractClickhouseError(t *testing.T) {
 			gotStatus, gotMessage := extractClickhouseError(tt.errStr)
 			assert.Equal(t, tt.wantStatus, gotStatus)
 			assert.Equal(t, tt.wantMessage, gotMessage)
+		})
+	}
+}
+
+// TestSanitizeErrorBodies pins the contract that upstream response bodies
+// (ClickHouse DB::Exception texts, reverse-proxy error pages with internal
+// service names) must never reach the client: HandleError answers with
+// generic messages only, and 5xx responses -- which used to carry the whole
+// body inside the error -- now carry just the status, keeping the body for
+// the server log.
+func TestSanitizeErrorBodies(t *testing.T) {
+	const body404 = "Code: 60. DB::Exception: Table default.graphite_tagged doesn't exist (UNKNOWN_TABLE)"
+
+	tests := []struct {
+		name        string
+		respCode    int
+		respBody    string
+		wantErrText string // what the error carries (server-side only)
+		wantStatus  int    // status HandleError answers with
+		wantAnswer  string // HandleError's answer body
+	}{
+		{
+			name:        "404 table does not exist",
+			respCode:    http.StatusNotFound,
+			respBody:    body404,
+			wantErrText: "clickhouse response status 404: " + body404,
+			// the body stays in the error for the log, but HandleError
+			// replaces it with a generic message
+			wantStatus: http.StatusServiceUnavailable,
+			wantAnswer: "Storage default tables damaged",
+		},
+		{
+			name:     "502 with reverse-proxy internal detail",
+			respCode: http.StatusBadGateway,
+			respBody: "<html>502 Bad Gateway</html> secret-internal-detail",
+			// the 5xx error must not carry the upstream body at all
+			wantErrText: "clickhouse response status 502",
+			wantStatus:  http.StatusBadGateway,
+			wantAnswer:  "clickhouse response status 502",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tt.respCode)
+				_, _ = w.Write([]byte(tt.respBody))
+			}))
+			defer srv.Close()
+
+			_, _, _, err := Query(context.Background(), srv.URL, "SELECT 1", Options{Timeout: 5 * time.Second}, nil)
+			require.Error(t, err)
+
+			// what the server keeps internally (logs)
+			assert.Equal(t, tt.wantErrText, err.Error())
+
+			// what the client gets: HandleError's sanitized answer
+			w := httptest.NewRecorder()
+			status, _ := HandleError(w, err)
+			assert.Equal(t, tt.wantStatus, status)
+			assert.Equal(t, tt.wantAnswer, strings.TrimSpace(w.Body.String()))
+			assert.NotContains(t, w.Body.String(), "DB::Exception")
+			assert.NotContains(t, w.Body.String(), "doesn't exist")
+			assert.NotContains(t, w.Body.String(), "secret-internal-detail")
 		})
 	}
 }

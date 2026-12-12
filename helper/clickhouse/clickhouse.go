@@ -380,9 +380,17 @@ func reader(ctx context.Context, dsn string, query string, postBody io.Reader, e
 
 	// check for return 5xx error, may be 502 code if clickhouse accesed via reverse proxy
 	if resp.StatusCode > http.StatusInternalServerError && resp.StatusCode < 512 {
+		// the upstream body (a reverse-proxy error page, internal service
+		// names) stays in the server log only: the eyeball client must never
+		// receive it, so the error carries just the status
 		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		err = errs.NewErrorWithCode(string(body), resp.StatusCode)
+
+		logger.Error("clickhouse response",
+			zap.Int("status", resp.StatusCode),
+			zap.String("body", string(body)))
+
+		err = errs.NewErrorWithCode("clickhouse response status "+strconv.Itoa(resp.StatusCode), resp.StatusCode)
 
 		return
 	} else if resp.StatusCode != http.StatusOK {

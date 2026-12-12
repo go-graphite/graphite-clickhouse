@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/lomik/graphite-clickhouse/config"
+	"github.com/lomik/graphite-clickhouse/helper/clickhouse"
 	"github.com/lomik/graphite-clickhouse/logs"
 	"github.com/lomik/graphite-clickhouse/pkg/scope"
 )
@@ -34,8 +35,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	i, err := New(h.config, r.Context())
 	if err != nil {
-		status = http.StatusBadRequest
-		http.Error(w, err.Error(), status)
+		// the storage error (possibly carrying a ClickHouse response body)
+		// must not be echoed to the client: HandleError answers with a
+		// sanitized message
+		status, _ = clickhouse.HandleError(w, err)
 
 		return
 	}

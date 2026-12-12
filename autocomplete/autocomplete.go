@@ -3,6 +3,7 @@ package autocomplete
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -18,6 +19,7 @@ import (
 	"github.com/lomik/graphite-clickhouse/finder"
 	"github.com/lomik/graphite-clickhouse/helper/clickhouse"
 	"github.com/lomik/graphite-clickhouse/helper/date"
+	"github.com/lomik/graphite-clickhouse/helper/errs"
 	"github.com/lomik/graphite-clickhouse/helper/utils"
 	"github.com/lomik/graphite-clickhouse/logs"
 	"github.com/lomik/graphite-clickhouse/metrics"
@@ -229,6 +231,33 @@ func taggedValuesKey(typ string, truncateSec int32, fromDate, untilDate string, 
 // 	return query
 // }
 
+// writeExprError answers a requestExpr failure and returns its HTTP status.
+// ClickHouse storage errors (their technical type carries the upstream
+// response body) go through clickhouse.HandleError, which answers with a
+// generic message -- the upstream body must never reach the client. The
+// client's own expression syntax errors keep a 400 with their safe text.
+func writeExprError(w http.ResponseWriter, err error) int {
+	var (
+		errWithDescr *clickhouse.ErrWithDescr
+		errWithCode  errs.ErrorWithCode
+	)
+
+	switch {
+	case errors.As(err, &errWithDescr):
+		// pass the storage error itself: HandleError type-asserts at the top level
+		status, _ := clickhouse.HandleError(w, errWithDescr)
+		return status
+	case errors.As(err, &errWithCode):
+		status, _ := clickhouse.HandleError(w, errs.NewErrorWithCode(errWithCode.Error(), errWithCode.Code))
+		return status
+	}
+
+	status := http.StatusBadRequest
+	http.Error(w, err.Error(), status)
+
+	return status
+}
+
 func (h *Handler) ServeTags(w http.ResponseWriter, r *http.Request) {
 	start := timeNow()
 	status := http.StatusOK
@@ -338,8 +367,7 @@ func (h *Handler) ServeTags(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		status = http.StatusBadRequest
-		http.Error(w, err.Error(), status)
+		status = writeExprError(w, err)
 
 		return
 	}
@@ -630,8 +658,7 @@ func (h *Handler) ServeValues(w http.ResponseWriter, r *http.Request) {
 
 			return
 		} else if err != nil {
-			status = http.StatusBadRequest
-			http.Error(w, err.Error(), status)
+			status = writeExprError(w, err)
 
 			return
 		}
