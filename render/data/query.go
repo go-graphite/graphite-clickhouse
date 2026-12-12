@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -326,6 +327,14 @@ func (c *conditions) prepareLookup() error {
 	for i := range c.metricsRequested {
 		step, agg, _, _ := c.rollupRules.Lookup(c.metricsLookup[i], age, false)
 
+		if !c.aggregated && step > 0 {
+			// Never emit more than MaxDataPoints points per metric, whatever range was requested.
+			// dry.Ceil returns 0 for non-positive divisors, so MaxDataPoints <= 0 keeps the raw step.
+			if minStep := dry.Ceil(c.Until-c.From, c.MaxDataPoints); minStep > int64(step) {
+				step = uint32(dry.Min(dry.CeilToMultiplier(minStep, int64(step)), math.MaxUint32))
+			}
+		}
+
 		// Override agregation with an argument of consolidateBy function.
 		// consolidateBy with its argument is passed through FilteringFunctions field of carbonapi_v3_pb protocol.
 		// Currently it just finds the first target matching the metric
@@ -383,9 +392,13 @@ func (c *conditions) setStep(cStep *commonStep) {
 	step := int64(0)
 
 	if !c.aggregated {
-		// Use max(steps)
+		// Use max(steps), but never plan a query span wider than MaxDataPoints allows
 		for s := range c.steps {
 			step = dry.Max(step, int64(s))
+		}
+
+		if step > 0 {
+			step = dry.CeilToMultiplier(dry.Max(step, dry.Ceil(c.Until-c.From, c.MaxDataPoints)), step)
 		}
 
 		c.step = step
