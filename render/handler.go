@@ -231,9 +231,9 @@ func (h *Handler) finder(fetchRequests data.MultiTarget, ctx context.Context, lo
 
 				lock.Lock()
 				rows := targets.AM.Len()
+				*metricsLen += rows
 				lock.Unlock()
 
-				*metricsLen += rows
 				metrics.SendQueryReadByTable(tf.From, tf.Until, d, int64(rows), fndResult.Stats(), false)
 			}(tf, expr, targets, i)
 		}
@@ -317,13 +317,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for tf, targets := range fetchRequests {
 		if tf.From >= tf.Until {
 			// wrong duration
-			if err != nil {
-				status, _ = clickhouse.HandleError(w, clickhouse.ErrInvalidTimeRange)
-				return
-			}
+			status, _ = clickhouse.HandleError(w, clickhouse.ErrInvalidTimeRange)
+
+			return
 		}
 
 		targetsLen += len(targets.List)
+	}
+
+	// bound the number of client-supplied targets before the finder issues
+	// one ClickHouse query per Targets.List entry
+	if maxTargets := h.config.Common.MaxTargetsPerRequest; maxTargets > 0 && targetsLen > maxTargets {
+		status = http.StatusBadRequest
+
+		logger.Error("too many targets in request", zap.Int("limit", maxTargets), zap.Int("targets", targetsLen))
+		http.Error(w, fmt.Sprintf("too many targets in request: %d > %d", targetsLen, maxTargets), status)
+
+		return
 	}
 
 	luser, qlimiter = data.GetQueryLimiter(username, h.config, &fetchRequests)

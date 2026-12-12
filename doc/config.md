@@ -241,6 +241,8 @@ Note that this option only works for terms with '=' operator in them. Using it w
  max-metrics-in-find-answer = 0
  # limit numbers of queried metrics per target in /render requests, 0 or negative = unlimited
  max-metrics-per-target = 15000
+ # limit numbers of queried targets per /render request, 0 or negative = unlimited
+ max-targets-per-request = 10000
  # if true, always return points for all metrics, replacing empty results with list of NaN
  append-empty-series = false
  # daemon returns empty response if query matches any of regular expressions

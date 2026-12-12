@@ -99,6 +99,7 @@ type Common struct {
 	MaxCPU                 int              `toml:"max-cpu"                    json:"max-cpu"`
 	MaxMetricsInFindAnswer int              `toml:"max-metrics-in-find-answer" json:"max-metrics-in-find-answer" comment:"limit number of results from find query, 0=unlimited"`
 	MaxMetricsPerTarget    int              `toml:"max-metrics-per-target"     json:"max-metrics-per-target"     comment:"limit numbers of queried metrics per target in /render requests, 0 or negative = unlimited"`
+	MaxTargetsPerRequest   int              `toml:"max-targets-per-request"    json:"max-targets-per-request"    comment:"limit numbers of queried targets per /render request, 0 or negative = unlimited"`
 	AppendEmptySeries      bool             `toml:"append-empty-series"        json:"append-empty-series"        comment:"if true, always return points for all metrics, replacing empty results with list of NaN"`
 	TargetBlacklist        []string         `toml:"target-blacklist"           json:"target-blacklist"           comment:"daemon returns empty response if query matches any of regular expressions"                  commented:"true"`
 	Blacklist              []*regexp.Regexp `toml:"-"                          json:"-"` // compiled TargetBlacklist
@@ -382,6 +383,7 @@ func New() *Config {
 			MaxCPU:                 1,
 			MaxMetricsInFindAnswer: 0,
 			MaxMetricsPerTarget:    15000, // This is arbitrary value to protect CH from overload
+			MaxTargetsPerRequest:   10000, // This is arbitrary value to protect CH from overload
 			MemoryReturnInterval:   0,
 			FindCacheConfig: CacheConfig{
 				Type:              "null",
