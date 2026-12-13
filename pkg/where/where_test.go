@@ -61,6 +61,7 @@ func TestGlobExpandSimpleCap(t *testing.T) {
 		assert.LessOrEqual(t, len(got), 1024)
 
 		var coded errs.ErrorWithCode
+
 		require.ErrorAs(t, err, &coded)
 		assert.Equal(t, http.StatusBadRequest, coded.Code)
 		// the message must track the constant, not a hardcoded number

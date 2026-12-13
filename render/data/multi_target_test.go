@@ -48,6 +48,7 @@ func TestFetchWorkerPanicBecomesError(t *testing.T) {
 	assert.Error(t, err)
 
 	var e errs.ErrorWithCode
+
 	assert.True(t, errors.As(err, &e))
 	assert.Equal(t, "internal render error", e.Error())
 	assert.Equal(t, 500, e.Code)
@@ -68,13 +69,17 @@ func TestMultiTargetFetchHoldsOneSlot(t *testing.T) {
 
 	// the test controls when the blocked data queries complete
 	var releaseOnce sync.Once
+
 	releaseCh := make(chan struct{})
 	release := func() { releaseOnce.Do(func() { close(releaseCh) }) }
+
 	defer release()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dataStarted <- struct{}{}
+
 		<-releaseCh
+
 		_, _ = w.Write(nil)
 	}))
 	t.Cleanup(srv.Close)
@@ -140,6 +145,7 @@ func TestMultiTargetFetchHoldsOneSlot(t *testing.T) {
 	if tryErr == nil {
 		qlimiter.Leave(context.Background(), "render")
 	}
+
 	assert.NoError(t, tryErr, "data phase must hold at most one limiter slot")
 
 	release()
@@ -158,6 +164,7 @@ func TestCheckMetricsLimitCountsDuplicates(t *testing.T) {
 
 	targets := NewTargets([]string{"dup.target"}, alias.New())
 	res := dupFinderResult{}
+
 	for i := 0; i < 6; i++ {
 		targets.AM.MergeTarget(res, "dup.target", false)
 	}
@@ -174,6 +181,7 @@ func TestCheckMetricsLimitCountsDuplicates(t *testing.T) {
 	require.Error(t, err)
 
 	var e errs.ErrorWithCode
+
 	assert.True(t, errors.As(err, &e))
 	assert.Contains(t, e.Error(), "metrics limit exceeded")
 	assert.Equal(t, http.StatusForbidden, e.Code)
@@ -185,6 +193,7 @@ func TestCheckMetricsLimitWithinLimit(t *testing.T) {
 
 	targets := NewTargets([]string{"dup.target"}, alias.New())
 	res := dupFinderResult{}
+
 	for i := 0; i < 5; i++ {
 		targets.AM.MergeTarget(res, "dup.target", false)
 	}

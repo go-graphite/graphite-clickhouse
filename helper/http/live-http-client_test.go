@@ -137,18 +137,24 @@ func TestDoHTTPOverTCPNoPlaintextForHTTPS(t *testing.T) {
 	// Read the first byte the client sends, then close: the raw listener does
 	// not speak TLS, so the handshake is expected to fail.
 	firstByte := make(chan byte, 1)
-	go func() {
+	serve := func() {
 		conn, err := listener.Accept()
 		if err != nil {
 			return
 		}
+
 		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 		buf := make([]byte, 1)
-		if n, _ := conn.Read(buf); n == 1 {
+
+		n, _ := conn.Read(buf)
+		if n == 1 {
 			firstByte <- buf[0]
 		}
+
 		_ = conn.Close()
-	}()
+	}
+
+	go serve()
 
 	req, err := http.NewRequest(http.MethodPost, "https://"+listener.Addr().String()+"/?query_id=abc", nil)
 	require.NoError(t, err)
@@ -159,7 +165,11 @@ func TestDoHTTPOverTCPNoPlaintextForHTTPS(t *testing.T) {
 		DialContext: (&net.Dialer{}).DialContext,
 	}
 
-	_, err = DoHTTPOverTCP(context.Background(), transport, req, 10*time.Second)
+	resp, err := DoHTTPOverTCP(context.Background(), transport, req, 10*time.Second)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+
 	assert.Error(t, err)
 
 	select {

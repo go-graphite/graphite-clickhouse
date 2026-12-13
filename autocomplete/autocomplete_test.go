@@ -1009,6 +1009,7 @@ func TestAutocompleteSanitizesClickHouseErrors(t *testing.T) {
 	timeNow = func() time.Time {
 		return time.Unix(1669714247, 0)
 	}
+
 	t.Cleanup(func() {
 		timeNow = time.Now
 	})
@@ -1027,6 +1028,7 @@ func TestAutocompleteSanitizesClickHouseErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create default config: %v", err)
 	}
+
 	cfg.ClickHouse.URL = srv.URL
 	cfg.ClickHouse.TaggedTable = "graphite_tagged"
 	// with a tags-cost table, two equality terms make requestExpr query

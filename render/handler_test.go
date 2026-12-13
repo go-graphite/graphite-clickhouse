@@ -42,6 +42,7 @@ func newTestHandler(t *testing.T, maxTargetsPerRequest int) (*Handler, *atomic.I
 
 	chServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		chRequests.Add(1)
+
 		_, _ = w.Write(nil)
 	}))
 	t.Cleanup(chServer.Close)
@@ -152,12 +153,14 @@ func TestRenderRejectsTooManyTargets(t *testing.T) {
 	form.Set("from", "1000")
 	form.Set("until", "2000")
 	form.Set("format", "pickle")
+
 	for _, target := range []string{"a.b", "c.d", "e.f", "g.h"} {
 		form.Add("target", target)
 	}
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -179,10 +182,12 @@ func TestRenderRejectsTooManyTargetsProtobuf(t *testing.T) {
 			MaxDataPoints:  100,
 		})
 	}
+
 	body, err := mfr.Marshal()
 	require.NoError(t, err)
 
 	r := httptest.NewRequest(http.MethodPost, "/render/?format=carbonapi_v3_pb", bytes.NewReader(body))
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -204,6 +209,7 @@ func TestRenderAllowsTargetsWithinLimit(t *testing.T) {
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -226,6 +232,7 @@ func TestRenderRejectsInvertedRange(t *testing.T) {
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, r)
@@ -250,8 +257,10 @@ func TestRenderFinderHoldsOneSlot(t *testing.T) {
 
 	// the test controls when the blocked finder queries complete
 	var releaseOnce sync.Once
+
 	releaseCh := make(chan struct{})
 	release := func() { releaseOnce.Do(func() { close(releaseCh) }) }
+
 	defer release()
 
 	chServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -263,6 +272,7 @@ func TestRenderFinderHoldsOneSlot(t *testing.T) {
 
 		if strings.Contains(query, "SELECT Path FROM") {
 			finderStarted <- struct{}{}
+
 			<-releaseCh
 		}
 
@@ -288,12 +298,14 @@ func TestRenderFinderHoldsOneSlot(t *testing.T) {
 	form.Set("from", "1000")
 	form.Set("until", "2000")
 	form.Set("format", "pickle")
+
 	for i := 0; i < targetCount; i++ {
 		form.Add("target", fmt.Sprintf("target.%d", i))
 	}
 
 	r := httptest.NewRequest(http.MethodPost, "/render/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	done := make(chan struct{})
@@ -322,6 +334,7 @@ func TestRenderFinderHoldsOneSlot(t *testing.T) {
 	if tryErr == nil {
 		qlimiter.Leave(context.Background(), "render")
 	}
+
 	assert.NoError(t, tryErr, "finder phase must hold at most one limiter slot")
 
 	release()

@@ -501,6 +501,7 @@ func TestNonAggregatedStepHonoursMaxDataPoints(t *testing.T) {
 		cond.metricsUnreverse = []string{"5_sec.name.max"}
 		cond.metricsRequested = []string{"5_sec.name.max"}
 		cond.metricsLookup = []string{"5_sec.name.max"}
+
 		return cond
 	}
 
