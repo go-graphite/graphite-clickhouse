@@ -130,6 +130,7 @@ func main() {
 	cleanup := flag.Bool("cleanup", false, "delete containers if exists before start")
 	rmi := flag.Bool("rmi", false, "delete images after test end (for low space usage))")
 	clickhouseFlag := flag.String("clickhouse", "", "comma separated list of clickhouse versions to run (default: all)")
+	allowCchMismatch := flag.Bool("allow-cch-mismatch", false, "run even when the carbon-clickhouse image was not built from tests/carbon-clickhouse.ref (implied by $CCH_SRC)")
 	flag.BoolVar(&keepLogs, "keep-logs", false, "keep the temporary dirs (logs, data) of graphite-clickhouse, carbon-clickhouse and prometheus, and copy the clickhouse-server logs to $TMPDIR, for CI artifacts")
 	flag.Parse()
 
@@ -145,18 +146,31 @@ func main() {
 
 	// Log which carbon-clickhouse image will be used and the fork commit it
 	// was built from (tests/build-cch-image.sh stamps it as the cch-ref
-	// label), so test runs are traceable to a source revision. A failing
-	// inspect (e.g. image not built yet) is only a warning.
+	// label), so test runs are traceable to a source revision. An image that
+	// cannot be inspected or was built from another commit than the pinned
+	// tests/carbon-clickhouse.ref is fatal: the e2e results would not be for
+	// the carbon-clickhouse version we claim to test. $CCH_SRC (a local
+	// checkout) or -allow-cch-mismatch turn it into a warning.
 	cch := CarbonClickhouse{}
 	cchImage := cch.imageRef()
 
+	mismatchOK := *allowCchMismatch || os.Getenv("CCH_SRC") != ""
+
+	reportCch := logger.Fatal
+	if mismatchOK {
+		reportCch = logger.Warn
+	}
+
 	pinnedRef, pinErr := os.ReadFile(path.Join(rootDir, "tests", "carbon-clickhouse.ref"))
+	if pinErr != nil {
+		reportCch("failed to read the pinned carbon-clickhouse ref", zap.Error(pinErr))
+	}
 
 	refOut, refErr := cmdExec(DockerBinary, "image", "inspect", "--format",
 		`{{index .Config.Labels "cch-ref"}}`, cchImage)
 
 	if refErr != nil {
-		logger.Warn("failed to inspect carbon-clickhouse image",
+		reportCch("failed to inspect carbon-clickhouse image, build it with `make e2e-cch-image`",
 			zap.String("image", cchImage),
 			zap.Error(refErr),
 		)
@@ -168,9 +182,8 @@ func main() {
 			zap.String("cch-ref", cchRef),
 		)
 
-		if pinErr == nil && os.Getenv("CCH_SRC") == "" &&
-			cchRef != strings.TrimSpace(string(pinnedRef)) {
-			logger.Warn("carbon-clickhouse image does not match the pinned ref",
+		if pinErr == nil && cchRef != strings.TrimSpace(string(pinnedRef)) {
+			reportCch("carbon-clickhouse image does not match the pinned ref, rebuild it with `make e2e-cch-image`",
 				zap.String("image", cchImage),
 				zap.String("cch-ref", cchRef),
 				zap.String("pinned-ref", strings.TrimSpace(string(pinnedRef))),

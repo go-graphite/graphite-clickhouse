@@ -353,7 +353,7 @@ stop = "rnow+10"
 step = 10
 values = [0.2, 1.5]
 
-# End - Tagged metrics (pickle)
+# End - Unescape
 ##########################################################################
 # Midnight
 
@@ -381,13 +381,6 @@ result = [{ path = "test.midnight", is_leaf = true }]
 [[test.find_checks]]
 name = "Midnight (reverse)"
 query = "*test.midnight"
-result = [{ path = "test.midnight", is_leaf = true }]
-
-[[test.find_checks]]
-name = "Midnight"
-query = "test.midnight"
-from = "midnight+60s"
-until = "midnight+70s"
 result = [{ path = "test.midnight", is_leaf = true }]
 
 [[test.tags_checks]]
@@ -457,13 +450,6 @@ points = [{value = 3.0, time = "midnight+1380m"}]
 [[test.input]]
 name = "now;scope=23h"
 points = [{value = 4.0, time = "midnight+1380m"}]
-
-[[test.find_checks]]
-name = "Day end"
-query = "test.23h"
-from = "midnight+1380m"
-until = "midnight+1381m"
-result = [{ path = "test.23h", is_leaf = true }]
 
 [[test.find_checks]]
 name = "Day end"

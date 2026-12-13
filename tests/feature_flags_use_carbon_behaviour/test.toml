@@ -50,7 +50,6 @@ points = [{value = 1.0, time = "rnow-10"}]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -104,7 +103,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=')", 
 ]
@@ -125,7 +123,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('t=')", 
 ]
@@ -168,7 +165,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't!=')", 
 ]
@@ -211,7 +207,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't!=~')", 
 ]
@@ -232,7 +227,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~')", 
 ]
@@ -275,7 +269,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('dc!=ru')", 
 ]
@@ -351,7 +344,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'dc!=ru')", 
 ]
@@ -405,7 +397,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('dc!=~ru')", 
 ]
@@ -481,7 +472,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter','dc!=~ru')", 
 ]
@@ -535,7 +525,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('t!=~qac')", 
 ]
@@ -600,7 +589,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 't!=~qac')", 
 ]
@@ -643,7 +631,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 'logger!=default')", 
 ]
@@ -697,7 +684,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q')", 
 ]
@@ -718,7 +704,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q*')", 
 ]
@@ -750,7 +735,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't!=~cq.*')", 
 ]
@@ -788,44 +772,11 @@ req_start = "rnow-10"
 req_stop = "rnow+10"
 values = [1.0, nan]
 
-# ### seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q*') ###
-
-[[test.render_checks]]
-from = "rnow-10"
-until = "rnow+1"
-timeout = "1h"
-targets = [ 
-    "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q*')", 
-]
-
-[[test.render_checks.result]]
-name = "request_success_total.counter;app=test;environment=TEST;project=Test;t=q"
-path = "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q*')"
-consolidation = "avg"
-start = "rnow-10"
-stop = "rnow+10"
-step = 10
-req_start = "rnow-10"
-req_stop = "rnow+10"
-values = [1.0, nan]
-
-[[test.render_checks.result]]
-name = "request_success_total.counter;app=test;environment=TEST;project=Test;t=qac"
-path = "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=q*')"
-consolidation = "avg"
-start = "rnow-10"
-stop = "rnow+10"
-step = 10
-req_start = "rnow-10"
-req_stop = "rnow+10"
-values = [1.0, nan]
-
 # ## seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=*c') ###
 
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=*c')", 
 ]
@@ -846,7 +797,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=*')", 
 ]
@@ -889,7 +839,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~.*')", 
 ]
@@ -932,7 +881,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~c*')", 
 ]
@@ -975,7 +923,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~c.*')", 
 ]
@@ -1007,7 +954,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~.*c')", 
 ]
@@ -1039,7 +985,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~q')", 
 ]
@@ -1082,7 +1027,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~q$')", 
 ]
@@ -1103,7 +1047,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~a')", 
 ]
@@ -1135,7 +1078,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~.*a')", 
 ]
@@ -1167,7 +1109,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~.*a$')", 
 ]
@@ -1188,7 +1129,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~.*c$')", 
 ]
@@ -1209,7 +1149,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~^q')", 
 ]
@@ -1241,7 +1180,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~^q.*')", 
 ]
@@ -1273,7 +1211,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=test')", 
 ]
@@ -1305,7 +1242,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=test','env!=~stage|env')", 
 ]
@@ -1337,7 +1273,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~*a*')", 
 ]
@@ -1348,7 +1283,6 @@ error_regexp = "^400: Incorrect regex syntax"
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST', 't=~*')", 
 ]

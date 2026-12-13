@@ -26,6 +26,11 @@ const promReadyTimeout = 120 * time.Second
 
 var PromContainerName = "prometheus-gch-test"
 
+// promCheckTimeout bounds how long a prom check (through Prometheus or
+// straight remote_read) is retried before it counts as failed: the data
+// written via remote_write reaches ClickHouse asynchronously.
+const promCheckTimeout = 30 * time.Second
+
 // PromSample is one expected sample of a prom check: the exact label set of
 // the series and the expected value.
 type PromSample struct {

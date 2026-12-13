@@ -1,14 +1,6 @@
 [test]
 precision = "10s"
 
-#[[test.clickhouse]]
-#version = "20.3"
-#dir = "tests/clickhouse/rollup"
-
-#[[test.clickhouse]]
-#version = "20.8"
-#dir = "tests/clickhouse/rollup"
-
 [[test.clickhouse]]
 version = "25.8"
 dir = "tests/clickhouse/rollup"

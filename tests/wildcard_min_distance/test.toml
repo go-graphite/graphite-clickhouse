@@ -38,7 +38,6 @@ points = [{value = 1.0, time = "rnow-10"}]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "team_one.prod.test.metric_one", 
 ]
@@ -58,7 +57,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.dev.test.metric_two", 
 ]
@@ -77,7 +75,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.*.test.metric_one", 
 ]
@@ -108,7 +105,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "team_two.stage.test.*", 
 ]
@@ -127,7 +123,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "team_one.*.test.*", 
 ]
@@ -157,7 +152,6 @@ values = [1.0, nan]
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.prod.test.*", 
 ]
@@ -166,7 +160,6 @@ error_regexp = "^400: query has wildcards way too early at the start and at the 
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.*.test.*", 
 ]
@@ -175,7 +168,6 @@ error_regexp = "^400: query has wildcards way too early at the start and at the 
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.*.*.*", 
 ]
@@ -185,7 +177,6 @@ error_regexp = "^400: query has wildcards way too early at the start and at the 
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*.*", 
 ]
@@ -194,7 +185,6 @@ error_regexp = "^400: query has wildcards way too early at the start and at the 
 [[test.render_checks]]
 from = "rnow-10"
 until = "rnow+1"
-timeout = "1h"
 targets = [ 
     "*", 
 ]

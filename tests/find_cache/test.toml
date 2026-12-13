@@ -4,17 +4,14 @@ precision = "10s"
 [[test.clickhouse]]
 version = "25.8"
 dir = "tests/clickhouse/rollup"
-delay = "10s"
 
 [[test.clickhouse]]
 version = "26.8"
 dir = "tests/clickhouse/rollup"
-delay = "10s"
 
 [[test.clickhouse]]
 version = "latest"
 dir = "tests/clickhouse/rollup"
-delay = "10s"
 
 [test.carbon_clickhouse]
 template = "carbon-clickhouse.conf.tpl"

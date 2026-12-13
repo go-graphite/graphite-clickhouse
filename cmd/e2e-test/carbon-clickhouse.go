@@ -39,11 +39,6 @@ func (c *CarbonClickhouse) Start(testDir, clickhouseURL string) (string, error) 
 
 	var err error
 
-	c.address, err = getFreeTCPPort("")
-	if err != nil {
-		return "", err
-	}
-
 	c.container = CchContainerName
 
 	c.storeDir, err = os.MkdirTemp("", "carbon-clickhouse")
@@ -90,6 +85,13 @@ func (c *CarbonClickhouse) Start(testDir, clickhouseURL string) (string, error) 
 
 	err = tmpl.ExecuteTemplate(f, name, param)
 	if err != nil {
+		f.Close()
+		c.Cleanup()
+
+		return "", err
+	}
+
+	if err = f.Close(); err != nil {
 		c.Cleanup()
 		return "", err
 	}

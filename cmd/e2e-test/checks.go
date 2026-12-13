@@ -242,8 +242,12 @@ func compareRender(errors *[]string, name, url string, actual, expected []client
 		cacheTTLStr = strconv.Itoa(cacheTTL)
 	}
 
-	sort.Slice(actual, func(i, j int) bool {
-		return actual[i].Name < actual[j].Name
+	sort.SliceStable(actual, func(i, j int) bool {
+		if actual[i].Name != actual[j].Name {
+			return actual[i].Name < actual[j].Name
+		}
+
+		return actual[i].PathExpression < actual[j].PathExpression
 	})
 
 	id := requestId(header)
@@ -267,10 +271,6 @@ func compareRender(errors *[]string, name, url string, actual, expected []client
 		} else {
 			if actual[i].PathExpression != expected[i].PathExpression {
 				*errors = append(*errors, fmt.Sprintf("TRY[%s] %s %s '%s': mismatch [%d].PathExpression, got '%s', want '%s'", name, id, url, actual[i].Name, i, actual[i].PathExpression, expected[i].PathExpression))
-			}
-
-			if actual[i].ConsolidationFunc != expected[i].ConsolidationFunc {
-				*errors = append(*errors, fmt.Sprintf("TRY[%s] %s %s '%s': mismatch [%d].ConsolidationFunc, got '%s', want '%s'", name, id, url, actual[i].Name, i, actual[i].ConsolidationFunc, expected[i].ConsolidationFunc))
 			}
 
 			if actual[i].ConsolidationFunc != expected[i].ConsolidationFunc {

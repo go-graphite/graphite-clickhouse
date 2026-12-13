@@ -43,7 +43,6 @@ points = [{value = 3.0, time = "1000"}, {value = 0.0, time = "1010"}, {value = 1
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -79,7 +78,6 @@ values = [3.0, 2.0]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -116,7 +114,6 @@ values = [0.0, 1.0]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -152,7 +149,6 @@ values = [3.0, 3.0]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -188,7 +184,6 @@ values = [1.5, 1.5]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -224,7 +219,6 @@ values = [1.5, 1.5]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -260,7 +254,6 @@ values = [0.0, 2.0]
 from = "1000"
 until = "1030"
 max_data_points = 2
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]
@@ -295,7 +288,6 @@ values = [3.0, 1.0]
 [[test.render_checks]]
 from = "1000"
 until = "1030"
-timeout = "1h"
 targets = [ 
     "seriesByTag('name=request_success_total.counter', 'app=test', 'project=Test', 'environment=TEST')", 
 ]

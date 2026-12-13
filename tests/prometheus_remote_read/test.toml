@@ -74,3 +74,67 @@ name = "no_match"
 query = "e2e_requests_total{job=\"nope\"}"
 time = "rnow"
 # no result key: an empty expected vector
+
+# older samples through PromQL: at rnow-30 the newest sample within the
+# lookback window is the rnow-30 one for "api" and the rnow-60 one for "worker"
+[[test.prom_checks]]
+name = "sum_at_rnow-30"
+query = "sum(e2e_requests_total)"
+time = "rnow-30"
+result = [
+    {value = 12.0},
+]
+
+[[test.prom_checks]]
+name = "regex_matcher"
+query = "e2e_requests_total{job=~\"work.*\"}"
+time = "rnow"
+result = [
+    {labels = {__name__ = "e2e_requests_total", job = "worker", path = "/tmp"}, value = 20.0},
+]
+
+#######################################################################################
+# straight remote_read against graphite-clickhouse (no Prometheus in between):
+# every raw sample written via remote_write must come back, with its labels
+
+[[test.prom_read_checks]]
+name = "read_all_samples"
+from = "rnow-120"
+until = "rnow+10"
+matchers = [
+    {name = "__name__", value = "e2e_requests_total"},
+]
+result = [
+    {labels = {__name__ = "e2e_requests_total", job = "api", path = "/var/log x"}, points = [
+        {value = 1.0, time = "rnow-60"},
+        {value = 2.0, time = "rnow-30"},
+        {value = 3.0, time = "rnow"},
+    ]},
+    {labels = {__name__ = "e2e_requests_total", job = "worker", path = "/tmp"}, points = [
+        {value = 10.0, time = "rnow-60"},
+        {value = 20.0, time = "rnow"},
+    ]},
+]
+
+[[test.prom_read_checks]]
+name = "read_neq_and_window"
+from = "rnow-45"
+until = "rnow-15"
+matchers = [
+    {name = "__name__", value = "e2e_requests_total"},
+    {name = "job", value = "worker", type = "!="},
+]
+result = [
+    {labels = {__name__ = "e2e_requests_total", job = "api", path = "/var/log x"}, points = [
+        {value = 2.0, time = "rnow-30"},
+    ]},
+]
+
+[[test.prom_read_checks]]
+name = "read_no_match"
+from = "rnow-120"
+until = "rnow+10"
+matchers = [
+    {name = "__name__", value = "e2e_requests_total"},
+    {name = "job", value = "nope"},
+]

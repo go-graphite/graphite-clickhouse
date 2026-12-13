@@ -69,6 +69,7 @@ func (c *GraphiteClickhouse) Start(testDir, chURL, chProxyURL, chTLSURL string) 
 
 	c.TestDir, err = filepath.Abs(testDir)
 	if err != nil {
+		c.Cleanup()
 		return err
 	}
 
@@ -108,6 +109,13 @@ func (c *GraphiteClickhouse) Start(testDir, chURL, chProxyURL, chTLSURL string) 
 
 	err = tmpl.ExecuteTemplate(f, name, param)
 	if err != nil {
+		f.Close()
+		c.Cleanup()
+
+		return err
+	}
+
+	if err = f.Close(); err != nil {
 		c.Cleanup()
 		return err
 	}
